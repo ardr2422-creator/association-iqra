@@ -6,6 +6,7 @@ import { Prisma } from "@/generated/prisma/client";
 import { requireUser } from "@/lib/auth/dal";
 import { CATEGORY_COLORS, CATEGORY_NAME_MAX, FLOW_TYPES } from "@/lib/categories";
 import { getDb } from "@/lib/db";
+import { ACCOUNT_LINE_IDS, linesFor } from "@/lib/plan-comptable";
 
 /*
  * Sécurité : une action serveur est une adresse publique. Chaque action
@@ -46,16 +47,20 @@ function nameKey(name: string): string {
   return name.normalize("NFKC").toLocaleLowerCase("fr");
 }
 
+const lineSchema = z.enum(ACCOUNT_LINE_IDS as [string, ...string[]]);
+
 const createSchema = z.object({
   name: nameSchema,
   type: z.enum(FLOW_TYPES),
   color: z.enum(CATEGORY_COLORS),
+  accountLine: lineSchema,
 });
 
 const updateSchema = z.object({
   id: idSchema,
   name: nameSchema,
   color: z.enum(CATEGORY_COLORS),
+  accountLine: lineSchema,
 });
 
 const DUPLICATE = "Une catégorie porte déjà ce nom.";
@@ -85,6 +90,7 @@ export async function saveCategory(
     name: formData.get("name"),
     type: formData.get("type"),
     color: formData.get("color"),
+    accountLine: formData.get("accountLine"),
   };
 
   const parsedUpdate = raw.id !== undefined ? updateSchema.safeParse(raw) : null;
@@ -99,9 +105,10 @@ export async function saveCategory(
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('iqra:categories'))`;
 
       if (parsedUpdate?.success) {
-        const { id, name, color } = parsedUpdate.data;
+        const { id, name, color, accountLine } = parsedUpdate.data;
         const current = await tx.category.findUnique({ where: { id }, select: { type: true } });
         if (!current) return { ok: false, message: GONE };
+        if (!linesFor(current.type).some((line) => line.id === accountLine)) return { ok: false, message: "Le formulaire est invalide. Rechargez la page et réessayez." };
 
         // Comparaison faite ici, en JavaScript : le nom saisi n'est jamais
         // interprété comme un motif de recherche par la base.
@@ -120,12 +127,13 @@ export async function saveCategory(
             },
           };
         }
-        await tx.category.update({ where: { id }, data: { name, color } });
+        await tx.category.update({ where: { id }, data: { name, color, accountLine } });
         return { ok: true };
       }
 
       if (parsedCreate?.success) {
-        const { name, type, color } = parsedCreate.data;
+        const { name, type, color, accountLine } = parsedCreate.data;
+        if (!linesFor(type).some((line) => line.id === accountLine)) return { ok: false, message: "Le formulaire est invalide. Rechargez la page et réessayez." };
         const siblings = await tx.category.findMany({
           where: { type },
           select: { id: true, name: true, archivedAt: true },
@@ -139,10 +147,10 @@ export async function saveCategory(
           // anciens mouvements restent ainsi rangés au même endroit.
           await tx.category.update({
             where: { id: existing.id },
-            data: { name, color, archivedAt: null },
+            data: { name, color, accountLine, archivedAt: null },
           });
         } else {
-          await tx.category.create({ data: { name, type, color } });
+          await tx.category.create({ data: { name, type, color, accountLine } });
         }
         return { ok: true };
       }

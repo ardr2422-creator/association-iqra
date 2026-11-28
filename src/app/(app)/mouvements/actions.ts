@@ -2,8 +2,14 @@
 
 import { z } from "zod";
 import { requireUser } from "@/lib/auth/dal";
-import { INCOME_METHODS, MAX_INSTALLMENTS, PAYMENT_METHODS } from "@/lib/payments";
-import { cancelTransaction as cancelTransactionInTx, recordExpense, recordIncome } from "@/lib/services/money";
+import { MAX_SLIP_CHEQUES, PAYMENT_METHODS } from "@/lib/payments";
+import {
+  cancelTransaction as cancelTransactionInTx,
+  cancelTransfer as cancelTransferInTx,
+  issueReceipt,
+  recordEntry,
+  recordTransfer,
+} from "@/lib/services/money";
 import { runMoney } from "@/lib/services/run";
 import {
   amountSchema,
@@ -19,115 +25,121 @@ import {
 import type { ReceiptRef } from "@/lib/views";
 
 /*
- * Sécurité : session, puis validation zod de tout ce qui vient du navigateur,
- * puis écriture dans une transaction verrouillée (`runMoney`). Les montants
- * sont recalculés ici : le total est la somme des versements reçus.
+ * Saisies. Sécurité : session, validation zod de tout ce qui vient du
+ * navigateur, puis écriture dans une transaction verrouillée (`runMoney`).
  */
 
-/** Nombre d'inscrits : entier de 1 à 50, ou rien. */
-const participantsSchema = z
-  .union([z.number(), z.string(), z.null(), z.undefined()])
-  .transform((value) => (typeof value === "string" ? (value.trim() === "" ? null : Number(value.trim())) : (value ?? null)))
-  .pipe(z.number().int().min(1).max(50).nullable());
-
-const incomeSchema = z.object({
-  memberId: z.union([idSchema, z.null(), z.undefined()]).transform((value) => value ?? null),
-  /** Payeur, quand ce n'est pas un adhérent. */
-  payerName: optionalLine(80),
+const entrySchema = z.object({
+  type: z.enum(["INCOME", "EXPENSE"]),
+  day: daySchema,
+  accountId: idSchema,
   categoryId: idSchema,
-  /** « Cours d'arabe 2026-2027 » (facultatif). */
-  label: optionalLine(80),
-  participants: participantsSchema,
-  method: z.enum(INCOME_METHODS),
-  /** Un élément par versement (1 à 4), dans l'ordre. */
-  installments: z
-    .array(
-      z.object({
-        amount: amountSchema,
-        day: daySchema,
-        chequeNumber: optionalLine(30),
-        bank: optionalLine(60),
-      }),
-    )
-    .min(1)
-    .max(MAX_INSTALLMENTS),
-  /** Le premier versement est encaissé à sa date (sinon tout est seulement prévu). */
-  firstCashed: z.boolean(),
+  label: requiredLine(80, { required: "Indiquez un libellé (ex. « Assurance MAIF »)." }),
+  amount: amountSchema,
+  method: z.enum(PAYMENT_METHODS),
   notes: optionalText(500),
 });
 
-export type IncomeActionResult = ActionResult<{ receipt: ReceiptRef | null; memberId: string | null }>;
-
-/**
- * Enregistre un encaissement, en 1 à 4 fois. Le premier versement encaissé
- * crée un mouvement et son reçu ; les suivants deviennent des échéances.
- */
-export async function createIncome(input: unknown): Promise<IncomeActionResult> {
+/** Enregistre une recette ou une dépense. */
+export async function createEntry(input: unknown): Promise<ActionResult> {
   await requireUser();
-  const parsed = incomeSchema.safeParse(input);
+  const parsed = entrySchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: INVALID_FORM, fieldErrors: fieldErrorsOf(parsed.error) };
-  const data = parsed.data;
+  const { amount, ...data } = parsed.data;
+  return runMoney("saisies", async (tx, today) => {
+    await recordEntry(tx, { ...data, amountCents: amount, chequeNumber: null, bank: null, chequeCount: null, slipNumber: null }, today);
+    return {};
+  });
+}
 
-  return runMoney("encaissements", async (tx, today) => {
-    const result = await recordIncome(
+const slipSchema = z.object({
+  day: daySchema,
+  accountId: idSchema,
+  categoryId: idSchema,
+  label: optionalLine(80),
+  amount: amountSchema,
+  chequeCount: z
+    .union([z.number(), z.string()])
+    .transform((value) => (typeof value === "string" ? Number(value.trim() || NaN) : value))
+    .pipe(z.number({ error: "Indiquez le nombre de chèques." }).int("Nombre entier, s'il vous plaît.").min(1, "Au moins un chèque.").max(MAX_SLIP_CHEQUES, "Trop de chèques pour un bordereau.")),
+  slipNumber: optionalLine(30),
+});
+
+/** Enregistre une remise de chèques (un bordereau = une seule ligne). */
+export async function createChequeSlip(input: unknown): Promise<ActionResult> {
+  await requireUser();
+  const parsed = slipSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: INVALID_FORM, fieldErrors: fieldErrorsOf(parsed.error) };
+  const { amount, label, chequeCount, slipNumber, ...data } = parsed.data;
+  return runMoney("saisies", async (tx, today) => {
+    await recordEntry(
       tx,
       {
-        memberId: data.memberId,
-        payerName: data.memberId ? null : data.payerName,
-        categoryId: data.categoryId,
-        label: data.label,
-        participants: data.participants,
-        method: data.method,
-        installments: data.installments.map((line) => ({
-          amountCents: line.amount,
-          day: line.day,
-          chequeNumber: line.chequeNumber,
-          bank: line.bank,
-        })),
-        firstCashed: data.firstCashed,
-        notes: data.notes,
+        ...data,
+        type: "INCOME",
+        label: label ?? `Remise de ${chequeCount} chèque${chequeCount > 1 ? "s" : ""}`,
+        amountCents: amount,
+        method: "CHEQUE",
+        chequeNumber: null,
+        bank: null,
+        chequeCount,
+        slipNumber,
+        notes: null,
       },
       today,
     );
-    return { receipt: result.receipt, memberId: data.memberId };
+    return {};
   });
 }
 
-const expenseSchema = z.object({
+const transferSchema = z.object({
   day: daySchema,
-  label: requiredLine(80, { required: "Indiquez à quoi correspond cette dépense." }),
-  categoryId: idSchema,
+  fromAccountId: idSchema,
+  toAccountId: idSchema,
   amount: amountSchema,
-  method: z.enum(PAYMENT_METHODS),
-  chequeNumber: optionalLine(30),
-  bank: optionalLine(60),
-  notes: optionalText(500),
+  label: optionalLine(80),
 });
 
-/** Enregistre une dépense. */
-export async function createExpense(input: unknown): Promise<ActionResult> {
+/** Enregistre un virement entre deux comptes de l'association. */
+export async function createTransfer(input: unknown): Promise<ActionResult> {
   await requireUser();
-  const parsed = expenseSchema.safeParse(input);
+  const parsed = transferSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: INVALID_FORM, fieldErrors: fieldErrorsOf(parsed.error) };
-  const { amount, ...data } = parsed.data;
-
-  return runMoney("dépenses", async (tx, today) => {
-    await recordExpense(tx, { ...data, amountCents: amount }, today);
+  const { amount, label, ...data } = parsed.data;
+  return runMoney("saisies", async (tx, today) => {
+    await recordTransfer(tx, { ...data, amountCents: amount, label: label ?? "Virement entre comptes", notes: null }, today);
     return {};
   });
 }
 
-/**
- * Annule un mouvement : il reste visible dans l'historique mais ne compte plus
- * dans le solde. Rien n'est jamais effacé.
- */
-export async function cancelTransaction(rawId: unknown): Promise<ActionResult> {
-  await requireUser();
-  const parsed = idSchema.safeParse(rawId);
-  if (!parsed.success) return { ok: false, message: "Ce mouvement n'existe plus. Rechargez la page." };
+const cancelSchema = z.object({ kind: z.enum(["entry", "transfer"]), id: idSchema });
 
-  return runMoney("mouvements", async (tx) => {
-    await cancelTransactionInTx(tx, parsed.data);
+/** Annule un mouvement : il reste visible (barré) mais sort des totaux. Rien n'est effacé. */
+export async function cancelMovement(input: unknown): Promise<ActionResult> {
+  await requireUser();
+  const parsed = cancelSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: "Ce mouvement n'existe plus. Rechargez la page." };
+  const { kind, id } = parsed.data;
+  return runMoney("saisies", async (tx) => {
+    if (kind === "entry") await cancelTransactionInTx(tx, id);
+    else await cancelTransferInTx(tx, id);
     return {};
   });
+}
+
+const receiptSchema = z.object({
+  id: idSchema,
+  payerName: requiredLine(80, { required: "Indiquez le nom de la personne qui a payé." }),
+  payerAddress: optionalText(200),
+});
+
+/** Fait le reçu d'une recette (don, cotisation…), à la demande. */
+export async function createReceipt(input: unknown): Promise<ActionResult<{ receipt: ReceiptRef }>> {
+  await requireUser();
+  const parsed = receiptSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: INVALID_FORM, fieldErrors: fieldErrorsOf(parsed.error) };
+  const { id, payerName, payerAddress } = parsed.data;
+  return runMoney("reçus", async (tx, today) => ({
+    receipt: await issueReceipt(tx, id, { name: payerName, address: payerAddress }, today),
+  }));
 }

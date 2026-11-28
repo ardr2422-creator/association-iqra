@@ -21,6 +21,7 @@ import {
   type FlowType,
 } from "@/lib/categories";
 import { plural } from "@/lib/format";
+import { defaultLine, lineInfo, linesFor } from "@/lib/plan-comptable";
 import {
   deleteCategory,
   restoreCategory,
@@ -171,7 +172,7 @@ function CategoryColumn({
                   <span className="truncate">{category.name}</span>
                 </Badge>
                 <span className="hidden truncate text-sm text-muted sm:inline">
-                  {usageLabel(category.usageCount)}
+                  {lineInfo(category.accountLine)?.label.split(" - ")[0] ?? "—"} · {usageLabel(category.usageCount)}
                 </span>
                 <div className="ml-auto flex gap-0.5">
                   <button
@@ -228,6 +229,8 @@ function CategoryForm({
 
   const [name, setName] = useState(editing?.name ?? "");
   const [color, setColor] = useState<CategoryColor>(initialColor);
+  const [accountLine, setAccountLine] = useState(editing?.accountLine || defaultLine(type));
+  const lineId = useId();
   const nameId = useId();
   const errorId = useId();
 
@@ -276,6 +279,26 @@ function CategoryForm({
         <div role="alert" id={errorId}>
           {nameError ? <p className="animate-fade text-sm text-accent">{nameError}</p> : null}
         </div>
+      </div>
+
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor={lineId} className={LABEL_CLASSES}>
+          Ligne du compte de résultat
+        </label>
+        <select
+          id={lineId}
+          name="accountLine"
+          value={accountLine}
+          onChange={(event) => setAccountLine(event.target.value)}
+          className={FIELD_CLASSES}
+        >
+          {linesFor(type).map((line) => (
+            <option key={line.id} value={line.id}>
+              {line.label}
+            </option>
+          ))}
+        </select>
+        <p className="text-[13px] text-muted">Sert à remplir le compte de résultat pour la mairie et les impôts.</p>
       </div>
 
       <fieldset>

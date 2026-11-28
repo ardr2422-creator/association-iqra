@@ -45,6 +45,8 @@ export type CategoryItem = {
   type: FlowType;
   color: string;
   archived: boolean;
+  /** Ligne du compte de résultat (voir `src/lib/plan-comptable.ts`). */
+  accountLine: string;
   /** Nombre de mouvements et d'échéanciers qui utilisent cette catégorie. */
   usageCount: number;
 };

@@ -12,7 +12,7 @@ export default function SettingsPage() {
     <div className="flex max-w-[760px] flex-col gap-6">
       <PageHeader
         title="Paramètres"
-        description="Les informations de l'association, le solde de départ et les rappels de chèques."
+        description="Les informations de l'association, les comptes et la démonstration."
       />
       <Suspense fallback={<SettingsSkeleton />}>
         <SettingsContent />

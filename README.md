@@ -7,103 +7,44 @@ Le brief d'origine et les maquettes validées sont dans [`docs/design/`](docs/de
 
 ## Aperçu
 
-Visite complète pas à pas : **[tutoriel en mode démonstration](docs/TUTORIEL.md)**.
-
-| Tableau de bord | Mode sombre |
-| --- | --- |
-| ![Tableau de bord en mode clair](docs/captures/tableau-de-bord.webp) | ![Tableau de bord en mode sombre](docs/captures/tableau-de-bord-sombre.webp) |
-
-| Fiche adhérent | Encaissement en 4 fois |
-| --- | --- |
-| ![Fiche d'une famille avec son échéancier](docs/captures/fiche-adherent.webp) | ![Fenêtre « Nouvel encaissement »](docs/captures/encaissement.webp) |
-
-| Chèques | Calendrier |
-| --- | --- |
-| ![Chèques à encaisser](docs/captures/cheques.webp) | ![Calendrier du mois](docs/captures/calendrier.webp) |
-
-| Entrées & sorties | Reçus |
-| --- | --- |
-| ![Tableau des mouvements](docs/captures/mouvements.webp) | ![Liste des reçus](docs/captures/recus.webp) |
-
-Sur téléphone, le menu passe en haut :
-
-![Tableau de bord, fiche adhérent, chèques et calendrier sur téléphone](docs/captures/telephone.webp)
+Refonte de novembre 2026, après la présentation à la présidente et à la
+trésorière : l'appli est pensée **d'abord pour le téléphone** et colle à leur
+façon de tenir les comptes (trois comptes, remises de chèques par bordereau,
+bilan annuel et compte de résultat). Visite pas à pas :
+**[tutoriel](docs/TUTORIEL.md)**.
 
 ## Où en est le projet
 
 | Étape | Contenu | État |
 | --- | --- | --- |
-| 1 | Socle : Next.js, thème clair/sombre, connexion, menu, animations | ✅ fait |
-| 2 | Catégories (ajout, modification, suppression ou archivage) | ✅ fait |
-| 3 | Adhérents et fiche adhérent (échéancier, historique, reçus) | ✅ fait |
-| 4 | Encaissements en 1 à 4 fois, dépenses, échéancier de chèques | ✅ fait |
-| 5 | Tableau de bord branché sur les vraies données | ✅ fait |
-| 6 | Reçus PDF numérotés (`2026-0001`…), re-téléchargeables | ✅ fait |
-| 7 | Calendrier des encaissements | ✅ fait |
-| 8 | Rappels de chèques par email | ✅ fait (à activer : voir « Rappels par email ») |
-| 9 | Paramètres de l'association, données de démonstration | ✅ fait |
+| 1 | Socle : Next.js, thème clair/sombre, connexion, sécurité | ✅ fait |
+| 2 | Catégories, rattachées aux lignes du compte de résultat | ✅ fait |
+| 3 | Comptes (Banque Postale, Crédit Mutuel, Caisse) et soldes à jour | ✅ fait |
+| 4 | Saisie sur téléphone : dépense, recette, remise de chèques, virement | ✅ fait |
+| 5 | Journal du mois, annulation, reçu à la demande | ✅ fait |
+| 6 | Bilans : compta intérieure et compte de résultat, en PDF | ✅ fait |
+| 7 | Paramètres de l'association, soldes de départ, démonstration | ✅ fait |
 
-## Découvrir l'application avec des données fictives
-
-Sur une base vide, **Paramètres → Démonstration → « Charger les données de
-démonstration »** remplit l'application avec 11 familles fictives, leurs
-encaissements, des chèques en retard, à encaisser ou prévus, un chèque rejeté, des
-dépenses et tous les reçus correspondants. Un bandeau « Mode démonstration »
-reste affiché pendant ce temps.
-
-Pour commencer la vraie comptabilité : **« Terminer la démonstration »** efface
-tous les adhérents, mouvements, chèques et reçus (il faut saisir le mot `EFFACER`
-pour confirmer). Les catégories et les informations de l'association sont
-conservées, et la numérotation des reçus repart à `0001`.
+Abandonné à la demande de l'association : suivi famille par famille,
+échéanciers de chèques, calendrier, rappels par email.
 
 ## Règles de gestion appliquées
 
-- **Le solde** = solde de départ (Paramètres) + entrées encaissées − dépenses. Un
-  chèque seulement prévu n'y entre pas ; il y entre le jour où il est marqué
-  « encaissé ».
-- **Paiement en plusieurs fois** (4 au maximum) : le premier versement est
-  encaissé tout de suite (ou non, au choix), les suivants deviennent des
-  échéances avec leur date, leur numéro de chèque et leur banque.
-- **Statuts d'un chèque** : *prévu* → *à encaisser* (dans les 7 jours, « en
-  retard » si la date est passée) → *encaissé* ; ou *rejeté*, qu'on peut remettre
-  à encaisser avec un chèque de remplacement.
-- **Chaque encaissement crée un reçu** numéroté sans trou (`2026-0001`,
-  `2026-0002`…). Le contenu d'un reçu est figé à l'émission : modifier ensuite
-  l'adhérent ou les paramètres ne change pas un reçu déjà remis.
+- **Trois comptes** : Banque Postale, Crédit Mutuel et Caisse (espèces). Le solde
+  d'un compte = solde de départ (Paramètres) + recettes − dépenses ± virements.
+- **Remise de chèques** : un bordereau = une seule recette (nombre de chèques,
+  n° de bordereau, total). Les chèques ne sont pas suivis un par un.
+- **Virement entre comptes** (dépôt d'espèces, transfert d'une banque à l'autre) :
+  ni recette ni dépense. Il ne gonfle donc pas les totaux, contrairement au
+  tableau tenu à la main en 2025 où ces mouvements étaient comptés deux fois.
+- **Compta intérieure** : recettes et dépenses mois par mois, par compte, et par
+  catégorie. **Compta extérieure** : le compte de résultat (plan comptable
+  associatif, comptes 60 à 78), rempli à partir de la ligne choisie pour chaque
+  catégorie. Les deux s'exportent en PDF.
+- **Reçus** : faits à la demande pour une recette (don, cotisation), numérotés sans
+  trou (`2026-0001`…) et figés à l'émission.
 - **Rien n'est effacé** : un mouvement saisi par erreur est *annulé* (il reste
-  visible, barré, et sort du solde ; son reçu est marqué « annulé »). Un adhérent
-  ou une catégorie déjà utilisés sont *archivés*.
-- **Reçu fiscal pour les dons** : option visible mais désactivée dans les
-  Paramètres, en attente de confirmation par l'association.
-
-## Rappels par email
-
-Chaque matin (vers 7 h ou 8 h, heure de Paris), Vercel appelle l'application ;
-s'il y a des chèques à encaisser dans les 3 jours ou en retard, un email
-récapitulatif part à l'adresse indiquée dans **Paramètres → Rappels de chèques**.
-Tant que les réglages ci-dessous ne sont pas faits, aucun email n'est envoyé (la
-page Paramètres affiche « Non configurés ») — le reste de l'application
-fonctionne normalement.
-
-1. Créez un compte sur [resend.com](https://resend.com) et une clé d'envoi
-   (*API Keys → Create API Key*, permission *Sending access*).
-2. Dans Vercel → *Settings → Environment Variables* (environnement *Production*),
-   ajoutez :
-   - `RESEND_API_KEY` : la clé créée à l'instant ;
-   - `CRON_SECRET` : une longue valeur aléatoire (au moins 16 caractères) — elle
-     empêche quiconque d'autre de déclencher l'envoi ;
-   - `REMINDER_FROM` (facultatif) : l'expéditeur, par exemple
-     `Iqra Compta <rappels@votre-domaine.fr>`, une fois votre domaine vérifié chez
-     Resend. Sans cela, l'adresse de test de Resend est utilisée : elle n'écrit
-     qu'à l'adresse email de votre propre compte Resend.
-3. *Deployments → Redeploy*, puis renseignez l'adresse des rappels dans les
-   Paramètres de l'application.
-4. Vérification : Vercel → *Settings → Cron Jobs* liste `/api/cron/rappels` ; le
-   bouton *Run* le déclenche tout de suite et *Logs* montre le résultat
-   (« Rappel envoyé », « Aucun chèque à rappeler »…).
-
-L'email contient le nom des familles, la date et le montant des chèques
-concernés : il transite par Resend, prestataire d'envoi.
+  visible, barré, et sort des totaux).
 
 ## Projet en ligne
 
@@ -224,14 +165,13 @@ tests/e2e/                Tests de bout en bout (navigateur piloté)
 src/proxy.ts              Protège toutes les pages (redirige vers /connexion)
 src/app/connexion/        Page de connexion
 src/app/(app)/            Pages de l'application ; chaque dossier a ses `actions.ts`
-src/app/api/cron/rappels/ Rappel quotidien des chèques (protégé par un secret)
 src/components/           Interface : menu, composants communs, composants par page
 src/lib/auth/             Vérification de la session
 src/lib/data/             Lectures (une fonction = une vérification de session)
-src/lib/services/         Écritures comptables : encaissements, échéances, reçus,
-                          rappels, données de démonstration
+src/lib/services/         Écritures comptables : saisies, virements, reçus, démonstration
+src/lib/plan-comptable.ts Lignes du compte de résultat (plan comptable associatif)
 src/lib/validation.ts     Contrôle de tout ce qui vient du navigateur (zod)
-src/lib/payments.ts       Règles communes : moyens de paiement, statuts, partage
+src/lib/payments.ts       Moyens de paiement, lecture des montants saisis
 src/lib/days.ts           Dates « jour seul » (AAAA-MM-JJ, heure de Paris)
 src/lib/amount-words.ts   Montant en toutes lettres pour les reçus
 src/lib/format.ts         Euros et dates en français

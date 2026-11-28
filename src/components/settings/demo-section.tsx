@@ -54,10 +54,10 @@ export function DemoSection({ demoMode, empty }: { demoMode: boolean; empty: boo
             L&apos;application contient des données fictives. Quand vous êtes prête à commencer la vraie
             comptabilité, terminez la démonstration :{" "}
             <strong className="font-medium text-ink">
-              tous les adhérents, mouvements, chèques et reçus seront effacés
+              tous les mouvements, virements et reçus seront effacés
             </strong>
-            , y compris ceux que vous auriez saisis pendant l&apos;essai. Les catégories et les
-            informations de l&apos;association sont conservées, et la numérotation des reçus repart à
+            , y compris ceux que vous auriez saisis pendant l&apos;essai. Les catégories, les comptes et
+            les informations de l&apos;association sont conservés, et la numérotation des reçus repart à
             0001.
           </p>
           <div role="status" className="empty:hidden">
@@ -85,9 +85,9 @@ export function DemoSection({ demoMode, empty }: { demoMode: boolean; empty: boo
       ) : empty ? (
         <>
           <p className="mt-1 text-[15px] text-muted">
-            Pour découvrir l&apos;application, vous pouvez la remplir avec des données fictives : 11
-            familles, des encaissements, des chèques à venir ou en retard, des dépenses et leurs
-            reçus. Vous pourrez tout effacer ensuite.
+            Pour découvrir l&apos;application, vous pouvez la remplir avec trois mois de données fictives :
+            remises de chèques, subvention, dépenses courantes, dépôts d&apos;espèces. Vous pourrez tout
+            effacer ensuite.
           </p>
           <div role="status" className="empty:hidden">
             {justCleared ? (
@@ -109,7 +109,7 @@ export function DemoSection({ demoMode, empty }: { demoMode: boolean; empty: boo
       ) : (
         <p className="mt-1 text-[15px] text-muted">
           Les données de démonstration ne peuvent être chargées que dans une application vide. Des
-          adhérents ou des mouvements existent déjà : rien ne sera modifié.
+          mouvements existent déjà : rien ne sera modifié.
         </p>
       )}
 
@@ -154,7 +154,7 @@ function EndDemoForm({ onCancel, onDone }: { onCancel: () => void; onDone: () =>
       className="mt-4 flex flex-col gap-5"
     >
       <p className="text-[15px] text-muted">
-        Tous les adhérents, mouvements, chèques et reçus vont être{" "}
+        Tous les mouvements, virements et reçus vont être{" "}
         <strong className="font-medium text-ink">effacés définitivement</strong>. Les catégories et
         les informations de l&apos;association sont conservées.
       </p>

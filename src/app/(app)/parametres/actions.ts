@@ -8,6 +8,7 @@ import { clearDemoData, loadDemoData as loadDemoDataInTx } from "@/lib/services/
 import { runMoney } from "@/lib/services/run";
 import {
   fieldErrorsOf,
+  idSchema,
   INVALID_FORM,
   optionalEmail,
   optionalLine,
@@ -20,8 +21,7 @@ import {
 
 /*
  * Paramètres de l'association. Sécurité : session, validation zod, requêtes
- * Prisma paramétrées. L'option « reçu fiscal » n'est pas modifiable ici : elle
- * reste désactivée tant que l'association ne l'a pas confirmée.
+ * Prisma paramétrées.
  */
 
 const settingsSchema = z.object({
@@ -33,20 +33,35 @@ const settingsSchema = z.object({
   phone: optionalLine(30),
   rna: optionalLine(20),
   treasurerName: optionalLine(80),
-  reminderEmail: optionalEmail,
-  openingBalance: signedAmountSchema,
+  accounts: z
+    .array(
+      z.object({
+        id: idSchema,
+        name: requiredLine(40, { required: "Donnez un nom au compte." }),
+        openingBalance: signedAmountSchema,
+      }),
+    )
+    .max(10),
 });
 
-/** Enregistre les informations de l'association (reprises sur les prochains reçus). */
+/** Enregistre les informations de l'association (reprises sur les prochains reçus) et les comptes. */
 export async function saveSettings(input: unknown): Promise<ActionResult> {
   await requireUser();
   const parsed = settingsSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: INVALID_FORM, fieldErrors: fieldErrorsOf(parsed.error) };
-  const { openingBalance, ...fields } = parsed.data;
-  const data = { ...fields, openingBalanceCents: openingBalance };
+  const { accounts, ...fields } = parsed.data;
 
   try {
-    await getDb().settings.upsert({ where: { id: 1 }, create: { id: 1, ...data }, update: data });
+    await getDb().$transaction(async (tx) => {
+      await tx.settings.upsert({ where: { id: 1 }, create: { id: 1, ...fields }, update: fields });
+      for (const account of accounts) {
+        // Seuls les comptes existants sont modifiés : un identifiant inconnu ne crée rien.
+        await tx.account.updateMany({
+          where: { id: account.id, archivedAt: null },
+          data: { name: account.name, openingBalanceCents: account.openingBalance },
+        });
+      }
+    });
   } catch (error) {
     console.error("[paramètres] enregistrement impossible", error);
     return { ok: false, message: UNEXPECTED };

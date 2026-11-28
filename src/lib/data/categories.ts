@@ -15,6 +15,7 @@ export async function listCategories(): Promise<CategoryItem[]> {
       name: true,
       type: true,
       color: true,
+      accountLine: true,
       archivedAt: true,
       _count: { select: { transactions: true, paymentPlans: true } },
     },
@@ -27,6 +28,7 @@ export async function listCategories(): Promise<CategoryItem[]> {
       type: row.type,
       color: row.color,
       archived: row.archivedAt !== null,
+      accountLine: row.accountLine,
       usageCount: row._count.transactions + row._count.paymentPlans,
     }))
     .sort((a, b) => collator.compare(a.name, b.name));

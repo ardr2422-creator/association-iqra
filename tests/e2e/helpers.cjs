@@ -10,7 +10,7 @@ const sql = (query) => execFileSync('psql', [DB, '-v', 'ON_ERROR_STOP=1', '-Atc'
 
 /** Vide les données métier (les catégories par défaut sont conservées). */
 function wipe() {
-  sql('delete from receipts; delete from installments; delete from payment_plans; delete from transactions; delete from members; delete from receipt_counters; delete from settings; delete from login_attempts;');
+  sql('delete from receipts; delete from installments; delete from payment_plans; delete from transactions; delete from transfers; delete from members; delete from receipt_counters; delete from settings; delete from login_attempts; update accounts set opening_balance_cents = 0, archived_at = null;');
 }
 
 /** Charge les données de démonstration (familles fictives) dans une base vidée. */

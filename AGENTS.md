@@ -74,29 +74,29 @@ Sécurité (données confidentielles — exigence forte de l'utilisateur) :
 - Ne jamais afficher au visiteur un message d'erreur technique ; journaliser côté
   serveur (`console.error`) et renvoyer un message générique.
 
-Argent (encaissements, dépenses, chèques, reçus) — étapes 3 à 9 :
+Argent (refonte de novembre 2026, voulue par la trésorière) :
 
-- Lectures : `src/lib/data/*` ; formes envoyées aux pages : `src/lib/views.ts`
-  (jours en `AAAA-MM-JJ`, montants en centimes).
-- Écritures : uniquement par `src/lib/services/money.ts`, appelé depuis une action
-  serveur via `runMoney` (`src/lib/services/run.ts`) : transaction + verrou
-  `iqra:money`, `DomainError` → message lisible. Ne jamais écrire une transaction,
-  une échéance ou un reçu à la main ailleurs.
-- Un encaissement lié à un adhérent crée toujours un `PaymentPlan` (1 à 4
-  échéances) ; un chèque prévu n'est PAS une transaction tant qu'il n'est pas
-  encaissé. Le solde = solde de départ + transactions `COMPLETED`.
-- Reçu : numéro sans trou (`receipt_counters`), contenu figé dans
-  `receipts.snapshot` ; le PDF se construit à partir de ce contenu seul.
-- On n'efface rien : annulation (`CANCELLED`) ou archivage. Seule exception : la
-  fin du mode démonstration (`clearDemoData`), refusée hors démonstration.
-- Dates : `todayIsoDay()` après un `await` lié à la requête ; `toDbDay` /
-  `fromDbDay` pour les colonnes `date` (`src/lib/days.ts`).
-- Gestes sur une échéance (encaisser, modifier, rejeter) : le hook partagé
-  `useInstallmentActions` (`src/components/installments/`).
-- `/api/cron/rappels` est la seule adresse sans session : protégée par
-  `CRON_SECRET`, elle ne renvoie jamais de donnée.
-- Tests : `npm run test:domain` (règles comptables, base locale) en plus des
-  tests de bout en bout ; `tests/e2e/helpers.cjs` (`wipe`, `seedDemo`, `login`).
+- L'appli est **d'abord pour le téléphone** : barre d'onglets en bas avec le
+  bouton « + » (`src/components/shell/`), saisie sur `/nouveau`. Vérifier chaque
+  écran à 390 px de large, sans défilement horizontal.
+- Modèle : `Account` (Banque Postale, Crédit Mutuel, Caisse ; solde de départ),
+  `Transaction` (recette/dépense, rattachée à un compte ; une remise de chèques =
+  une ligne avec `chequeCount` et `slipNumber`), `Transfer` (virement entre
+  comptes : ni recette ni dépense). Les tables `members`, `payment_plans`,
+  `installments` ne servent plus (conservées pour l'historique).
+- Chaque catégorie a une `accountLine` (`src/lib/plan-comptable.ts`) : c'est ce
+  qui remplit le compte de résultat.
+- Lectures : `src/lib/data/ledger.ts` (soldes, journal du mois, bilan annuel,
+  compte de résultat). Formes : `src/lib/views.ts`.
+- Écritures : uniquement par `src/lib/services/money.ts`, via `runMoney`
+  (`src/lib/services/run.ts`) : transaction + verrou `iqra:money`, `DomainError`
+  → message lisible.
+- Reçus : faits à la demande (`issueReceipt`), numéro sans trou, contenu figé
+  dans `receipts.snapshot`.
+- On n'efface rien : annulation (`CANCELLED`). Seule exception : la fin du mode
+  démonstration (`clearDemoData`), refusée hors démonstration.
+- Tests : `npm run test:domain` (règles comptables, base locale) et
+  `tests/e2e/compta.test.cjs` (saisies sur téléphone, bilans, PDF).
 
 Interface des formulaires : fenêtre `Dialog` (`src/components/ui/dialog.tsx`,
 élément natif animé en CSS), champs `FIELD_CLASSES`, erreurs dans un

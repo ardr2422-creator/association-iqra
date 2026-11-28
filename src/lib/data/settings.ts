@@ -1,17 +1,17 @@
 import "server-only";
 import { requireUser } from "@/lib/auth/dal";
 import { getDb } from "@/lib/db";
-import { remindersConfigured } from "@/lib/services/reminders";
 import type { SettingsView } from "@/lib/views";
 
-/** Les paramètres de l'association (valeurs par défaut tant que rien n'a été enregistré). */
+/** Les paramètres de l'association et ses comptes (valeurs par défaut tant que rien n'a été enregistré). */
 export async function getSettings(): Promise<SettingsView> {
   await requireUser();
   const db = getDb();
-  const [row, members, transactions] = await Promise.all([
+  const [row, accounts, transactions, transfers] = await Promise.all([
     db.settings.findUnique({ where: { id: 1 } }),
-    db.member.count(),
+    db.account.findMany({ where: { archivedAt: null }, orderBy: [{ position: "asc" }, { name: "asc" }], select: { id: true, name: true, kind: true, openingBalanceCents: true } }),
     db.transaction.count(),
+    db.transfer.count(),
   ]);
 
   return {
@@ -23,12 +23,9 @@ export async function getSettings(): Promise<SettingsView> {
     phone: row?.phone ?? null,
     rna: row?.rna ?? null,
     treasurerName: row?.treasurerName ?? null,
-    reminderEmail: row?.reminderEmail ?? null,
-    fiscalReceiptsEnabled: false,
-    openingBalanceCents: row?.openingBalanceCents ?? 0,
+    accounts,
     demoMode: row?.demoMode ?? false,
-    empty: members === 0 && transactions === 0,
-    remindersConfigured: remindersConfigured(),
+    empty: transactions === 0 && transfers === 0,
   };
 }
 

@@ -3,47 +3,30 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
-import { CashflowChart } from "@/components/dashboard/cashflow-chart";
+import { MovementRowContent } from "@/components/ledger/movement-row";
 import { CountUp } from "@/components/motion/count-up";
-import { PageHeader } from "@/components/page-header";
-import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { getDashboard } from "@/lib/data/dashboard";
-import {
-  formatDayMonth,
-  formatEurosCompact,
-  formatLongDate,
-  formatMonthYear,
-  formatShortDay,
-  parseIsoDay,
-} from "@/lib/format";
-import { memberHref, NEW_EXPENSE_HREF, newIncomeHref } from "@/lib/routes";
+import { getOverview } from "@/lib/data/ledger";
+import { formatEuros, formatLongDate, formatMonthTitle } from "@/lib/format";
+import { movementsHref, newEntryHref, reportsHref, type EntryKind } from "@/lib/routes";
 
-export const metadata: Metadata = { title: "Tableau de bord" };
+export const metadata: Metadata = { title: "Accueil" };
 
-export default function DashboardPage() {
+export default function HomePage() {
   return (
-    <div className="flex flex-col gap-6 desk:gap-7">
-      <PageHeader
-        eyebrow={
-          <Suspense fallback={<Skeleton className="mt-0.5 h-[18px] w-52" />}>
+    <div className="flex flex-col gap-5 desk:gap-6">
+      <header className="animate-rise">
+        <p className="min-h-[22px] text-[15px] text-muted">
+          <Suspense fallback={<Skeleton className="mt-0.5 h-[18px] w-48" />}>
             <Today />
           </Suspense>
-        }
-        title="Bonjour, voici l'état des comptes"
-        actions={
-          <>
-            <ButtonLink href={NEW_EXPENSE_HREF} variant="secondary">
-              + Dépense
-            </ButtonLink>
-            <ButtonLink href={newIncomeHref()}>+ Encaissement</ButtonLink>
-          </>
-        }
-      />
-      <Suspense fallback={<DashboardSkeleton />}>
-        <DashboardContent />
+        </p>
+        <h1 className="text-[26px] font-semibold leading-tight tracking-[-0.5px] desk:text-[32px]">Les comptes de l’asso</h1>
+      </header>
+      <Suspense fallback={<HomeSkeleton />}>
+        <HomeContent />
       </Suspense>
     </div>
   );
@@ -54,211 +37,122 @@ async function Today() {
   return formatLongDate(new Date());
 }
 
-/** Lien d'en-tête de carte : zone de toucher de 40px sans déplacer le texte. */
-const CARD_LINK =
-  "-my-2.5 inline-flex min-h-10 items-center text-sm underline underline-offset-2";
+const cascade = (index: number, base: number) => ({ "--i": index, "--stagger-base": `${base}ms` }) as CSSProperties;
 
-/** Position dans une liste, pour l'apparition en cascade des lignes. */
-function cascade(index: number, baseMs: number): CSSProperties {
-  return { "--i": index, "--stagger-base": `${baseMs}ms` } as CSSProperties;
-}
+const QUICK: { kind: EntryKind; label: string; hint: string }[] = [
+  { kind: "depense", label: "Dépense", hint: "Facture, achat, abonnement" },
+  { kind: "remise", label: "Remise de chèques", hint: "Un bordereau à la banque" },
+  { kind: "recette", label: "Recette", hint: "Virement, espèces, subvention" },
+  { kind: "virement", label: "Virement", hint: "D’un compte à l’autre" },
+];
 
-async function DashboardContent() {
-  const data = await getDashboard();
-
-  const chartData = data.monthly.map((entry) => ({
-    label: entry.label,
-    monthName: formatMonthYear(parseIsoDay(entry.month)),
-    income: entry.incomeCents,
-    expense: entry.expenseCents,
-  }));
-
-  const chequesHint = [
-    `dont ${data.chequesNext7Days} dans les 7 jours`,
-    data.chequesLate > 0 ? `${data.chequesLate} en retard` : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+async function HomeContent() {
+  const data = await getOverview();
+  const monthBalance = data.month.incomeCents - data.month.expenseCents;
 
   return (
     <>
       {data.empty ? (
         <Card as="section" className="animate-rise border-dashed">
-          <CardTitle>Bienvenue dans Iqra Compta</CardTitle>
-          <p className="mt-1.5 max-w-[640px] text-[15px] text-muted">
-            Rien n&apos;est encore enregistré. Commencez par ajouter un adhérent ou un premier
-            mouvement. Pour découvrir l&apos;application sans risque, vous pouvez aussi charger des
-            données de démonstration (familles fictives), puis les effacer en un clic.
+          <CardTitle>Bienvenue</CardTitle>
+          <p className="mt-1.5 text-[15px] text-muted">
+            Commencez par indiquer le solde de chaque compte dans les Paramètres, puis saisissez les mouvements avec le
+            bouton « + ». Vous pouvez aussi essayer l’application avec des données de démonstration.
           </p>
           <div className="mt-4 flex flex-wrap gap-3">
-            <ButtonLink href="/adherents" size="sm">
-              Ajouter un adhérent
-            </ButtonLink>
-            <ButtonLink href="/parametres#demonstration" variant="secondary" size="sm">
-              Charger la démonstration
-            </ButtonLink>
+            <ButtonLink href="/parametres#comptes" size="sm">Soldes de départ</ButtonLink>
+            <ButtonLink href="/parametres#demonstration" variant="secondary" size="sm">Essayer avec la démo</ButtonLink>
           </div>
         </Card>
       ) : null}
 
-      <section
-        aria-label="Chiffres clés"
-        className="grid gap-4 sm:grid-cols-2 xl:grid-cols-[1.3fr_1fr_1fr] xl:gap-5"
-      >
-        <Card tone="primary" className="@container animate-rise sm:col-span-2 xl:col-span-1">
-          <p className="text-[15px] leading-snug text-on-primary-muted">Solde actuel</p>
-          <p className="mb-1 mt-3 text-[clamp(30px,14cqw,44px)] font-semibold leading-[1.2] tracking-[-1px]">
-            <CountUp value={data.balanceCents} format="euros" />
+      <section aria-label="Soldes" className="flex flex-col gap-3">
+        <Card tone="primary" className="@container animate-rise">
+          <p className="text-[15px] text-on-primary-muted">Solde total</p>
+          <p className="mb-1 mt-2 text-[clamp(34px,13cqw,48px)] font-semibold leading-[1.15] tracking-[-1px]">
+            <CountUp value={data.totalCents} format="euros" />
           </p>
-          <p className="text-sm leading-snug text-on-primary-muted">
-            Caisse + banque, chèques encaissés
-          </p>
+          <p className="text-sm text-on-primary-muted">Tous les comptes, mis à jour à chaque saisie</p>
         </Card>
+        <div className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] desk:mx-0 desk:grid desk:grid-cols-3 desk:overflow-visible desk:px-0 [&::-webkit-scrollbar]:hidden">
+          {data.accounts.map((account, index) => (
+            <Card key={account.id} style={cascade(index, 80)} className="min-w-[200px] shrink-0 snap-start animate-rise p-5! stagger-i desk:min-w-0 desk:p-6!">
+              <p className="text-sm text-muted">{account.name}</p>
+              <p className={`mt-1.5 text-[24px] font-semibold tabular-nums ${account.balanceCents < 0 ? "text-accent" : ""}`}>{formatEuros(account.balanceCents)}</p>
+            </Card>
+          ))}
+        </div>
+      </section>
 
-        <Card className="@container animate-rise stagger-1">
-          <p className="text-[15px] leading-snug text-muted">Chèques à encaisser</p>
-          <p className="mb-1 mt-3 whitespace-nowrap text-[clamp(26px,15cqw,36px)] font-semibold leading-[1.2] text-amber">
-            <CountUp value={data.chequesToCash} format="integer" />{" "}
-            {data.chequesToCash > 1 ? "chèques" : "chèque"}
-          </p>
-          <p className="text-sm leading-snug text-muted">{chequesHint}</p>
+      <section aria-label={`${formatMonthTitle(data.today.slice(0, 7))} et année`} className="grid grid-cols-2 gap-3 desk:grid-cols-4">
+        <Card className="animate-rise p-5! stagger-2 desk:p-6!">
+          <p className="text-sm text-muted">Recettes du mois</p>
+          <p className="mt-1.5 text-[22px] font-semibold tabular-nums text-income">{formatEuros(data.month.incomeCents)}</p>
         </Card>
-
-        <Card className="@container animate-rise stagger-2">
-          <p className="text-[15px] leading-snug text-muted">Cours impayés</p>
-          <p className="mb-1 mt-3 whitespace-nowrap text-[clamp(26px,15cqw,36px)] font-semibold leading-[1.2] text-accent">
-            <CountUp value={data.unpaidFamilies} format="integer" />{" "}
-            {data.unpaidFamilies > 1 ? "familles" : "famille"}
-          </p>
-          <p className="text-sm leading-snug text-muted">
-            {formatEurosCompact(data.unpaidCents)} restant dû
+        <Card className="animate-rise p-5! stagger-2 desk:p-6!">
+          <p className="text-sm text-muted">Dépenses du mois</p>
+          <p className="mt-1.5 text-[22px] font-semibold tabular-nums text-accent">{formatEuros(data.month.expenseCents)}</p>
+        </Card>
+        <Card className="animate-rise p-5! stagger-3 desk:p-6!">
+          <p className="text-sm text-muted">Dépenses de l’année</p>
+          <p className="mt-1.5 text-[22px] font-semibold tabular-nums">{formatEuros(data.year.expenseCents)}</p>
+        </Card>
+        <Card className="animate-rise p-5! stagger-3 desk:p-6!">
+          <p className="text-sm text-muted">Résultat du mois</p>
+          <p className={`mt-1.5 text-[22px] font-semibold tabular-nums ${monthBalance < 0 ? "text-accent" : "text-income"}`}>
+            {monthBalance < 0 ? "− " : "+ "}
+            {formatEuros(Math.abs(monthBalance))}
           </p>
         </Card>
       </section>
 
-      <section className="grid gap-4 xl:grid-cols-[1.4fr_1fr] xl:gap-5">
-        <Card className="flex animate-rise flex-col stagger-2">
-          <div className="mb-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-            <CardTitle>Entrées et sorties</CardTitle>
-            <ul className="flex gap-[18px] text-[13px] text-muted" aria-label="Légende">
-              <li className="flex items-center gap-1.5">
-                <span aria-hidden="true" className="h-[3px] w-3.5 rounded-full bg-income" />
-                Entrées
-              </li>
-              <li className="flex items-center gap-1.5">
-                <span aria-hidden="true" className="h-[3px] w-3.5 rounded-full bg-accent" />
-                Sorties
-              </li>
-            </ul>
-          </div>
-          <CashflowChart data={chartData} />
-          <p className="mt-2 text-xs text-muted">Montants réellement encaissés et dépensés, par mois.</p>
-        </Card>
-
-        <Card className="animate-rise stagger-3">
-          <div className="mb-2 flex items-center justify-between gap-4">
-            <CardTitle>À encaisser bientôt</CardTitle>
-            <Link href="/calendrier" className={CARD_LINK}>
-              Calendrier
-            </Link>
-          </div>
-          {data.upcoming.length === 0 ? (
-            <p className="border-t border-divider py-4 text-[15px] text-muted">
-              Aucun chèque en attente d&apos;encaissement.
-            </p>
-          ) : null}
-          <ul>
-            {data.upcoming.map((cheque, index) => {
-              const late = cheque.dueDay < data.today;
-              const dueDate = parseIsoDay(cheque.dueDay);
-              return (
-                <li
-                  key={cheque.id}
-                  style={cascade(index, 300)}
-                  className="flex animate-rise items-center justify-between gap-3 border-t border-divider py-4 stagger-i"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate font-medium leading-snug">
-                      <Link href={memberHref(cheque.memberId)} className="text-ink no-underline hover:text-accent">
-                        {cheque.family}
-                      </Link>
-                    </p>
-                    <p className="mt-0.5 text-[13px] leading-snug text-muted">{cheque.detail}</p>
-                  </div>
-                  {late ? (
-                    <Badge tone="late">
-                      En retard
-                      <span className="sr-only"> (prévu le {formatDayMonth(dueDate)})</span>
-                    </Badge>
-                  ) : (
-                    <Badge tone="amber">{formatShortDay(dueDate)}</Badge>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </Card>
+      <section aria-label="Saisir" className="grid animate-rise grid-cols-2 gap-3 stagger-3 desk:grid-cols-4">
+        {QUICK.map((item) => (
+          <Link
+            key={item.kind}
+            href={newEntryHref(item.kind)}
+            className="flex flex-col gap-1 rounded-card border border-line bg-surface p-4 text-ink no-underline transition-[border-color,background-color,scale] duration-fast ease-soft hover:border-line-strong hover:bg-primary-soft/40 hover:text-ink active:scale-[0.98]"
+          >
+            <span className="font-semibold text-accent">+ {item.label}</span>
+            <span className="text-[13px] text-muted">{item.hint}</span>
+          </Link>
+        ))}
       </section>
 
       <Card as="section" className="animate-rise stagger-4">
-        <div className="mb-2 flex items-center justify-between gap-4">
-          <CardTitle>Cours impayés</CardTitle>
-          <Link href="/adherents" className={CARD_LINK}>
-            Voir tout
+        <div className="mb-1 flex items-center justify-between gap-4">
+          <CardTitle>Derniers mouvements</CardTitle>
+          <Link href={movementsHref()} className="-my-2.5 inline-flex min-h-10 items-center text-sm underline underline-offset-2">
+            Tout voir
           </Link>
         </div>
-        {data.unpaid.length === 0 ? (
-          <p className="border-t border-divider py-4 text-[15px] text-muted">
-            Tous les paiements enregistrés sont réglés.
-          </p>
-        ) : null}
+        {data.recent.length === 0 ? <p className="border-t border-divider py-4 text-[15px] text-muted">Rien n’est encore saisi.</p> : null}
         <ul>
-          {data.unpaid.map((item, index) => (
-            <li
-              key={item.id}
-              style={cascade(index, 380)}
-              className="grid animate-rise grid-cols-[1fr_auto] items-baseline gap-x-4 gap-y-0.5 border-t border-divider py-4 stagger-i xl:flex xl:items-center"
-            >
-              <p className="font-medium xl:flex-1">
-                <Link href={memberHref(item.memberId)} className="text-ink no-underline hover:text-accent">
-                  {item.family}
-                </Link>
-              </p>
-              <p className="order-last col-span-2 text-[15px] text-muted xl:order-none xl:flex-1 xl:text-base">
-                {item.course}
-              </p>
-              <p className="order-last col-span-2 text-[15px] text-muted xl:order-none xl:flex-1 xl:text-base">
-                {item.progress}
-              </p>
-              <p className="font-semibold text-accent">{formatEurosCompact(item.dueCents)} dus</p>
+          {data.recent.map((item, index) => (
+            <li key={`${item.kind}-${item.id}`} style={cascade(index, 260)} className="flex animate-rise items-center gap-3 border-t border-divider py-3 stagger-i">
+              <MovementRowContent item={item} showDay />
             </li>
           ))}
         </ul>
+        <p className="mt-2 text-sm">
+          <Link href={reportsHref()} className="underline underline-offset-2">Voir le bilan de l’année</Link>
+        </p>
       </Card>
     </>
   );
 }
 
-/**
- * Blocs d'attente aux dimensions des vraies cartes (mesurées avec les données
- * d'exemple) : rien ne saute quand le contenu arrive.
- */
-function DashboardSkeleton() {
+function HomeSkeleton() {
   return (
-    <>
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-[1.3fr_1fr_1fr] xl:gap-5">
-        <span role="status" className="sr-only">
-          Chargement des comptes…
-        </span>
-        <Skeleton className="h-[156px] rounded-card sm:col-span-2 sm:h-[167px] xl:col-span-1" />
-        <Skeleton className="h-[149px] rounded-card sm:h-[157px] xl:h-[167px]" />
-        <Skeleton className="h-[149px] rounded-card sm:h-[157px] xl:h-[167px]" />
+    <div className="flex flex-col gap-3">
+      <span role="status" className="sr-only">Chargement des comptes…</span>
+      <Skeleton className="h-[150px] rounded-card" />
+      <div className="flex gap-3">
+        <Skeleton className="h-[94px] flex-1 rounded-card" />
+        <Skeleton className="h-[94px] flex-1 rounded-card" />
       </div>
-      <div className="grid gap-4 xl:grid-cols-[1.4fr_1fr] xl:gap-5">
-        <Skeleton className="h-[384px] rounded-card sm:h-[348px] xl:h-[392px]" />
-        <Skeleton className="h-[384px] rounded-card sm:h-[392px]" />
-      </div>
-      <Skeleton className="h-[402px] rounded-card xl:h-[263px]" />
-    </>
+      <Skeleton className="h-[200px] rounded-card" />
+      <Skeleton className="h-[360px] rounded-card" />
+    </div>
   );
 }

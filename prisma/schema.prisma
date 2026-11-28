@@ -28,6 +28,8 @@ enum PaymentMethod {
   CHEQUE
   TRANSFER
   CARD
+  /// Prélèvement automatique (abonnements, assurance…).
+  DIRECT_DEBIT
 
   @@map("payment_method")
 }
@@ -51,7 +53,56 @@ enum InstallmentStatus {
   @@map("installment_status")
 }
 
-/// Famille ou adhérent.
+/// Type de compte : compte bancaire ou caisse (espèces).
+enum AccountKind {
+  BANK
+  CASH
+
+  @@map("account_kind")
+}
+
+/// Compte de l'association : Banque Postale, Crédit Mutuel, Caisse…
+model Account {
+  id                  String      @id @default(cuid())
+  name                String
+  kind                AccountKind @default(BANK)
+  position            Int         @default(0)
+  /// Solde du compte au début de l'utilisation de l'application.
+  openingBalanceCents Int         @default(0) @map("opening_balance_cents")
+  archivedAt          DateTime?   @map("archived_at") @db.Timestamptz(6)
+  createdAt           DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  transactions  Transaction[]
+  transfersFrom Transfer[]    @relation("TransferFrom")
+  transfersTo   Transfer[]    @relation("TransferTo")
+
+  @@map("accounts")
+}
+
+/// Virement entre deux comptes de l'association (dépôt d'espèces, transfert
+/// de la Banque Postale vers le Crédit Mutuel…). Ce n'est ni une recette ni une
+/// dépense : l'argent change de compte, le total ne bouge pas.
+model Transfer {
+  id            String            @id @default(cuid())
+  date          DateTime          @db.Date
+  fromAccountId String            @map("from_account_id")
+  toAccountId   String            @map("to_account_id")
+  amountCents   Int               @map("amount_cents")
+  label         String
+  status        TransactionStatus @default(COMPLETED)
+  notes         String?
+  createdAt     DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  fromAccount Account @relation("TransferFrom", fields: [fromAccountId], references: [id], onDelete: Restrict)
+  toAccount   Account @relation("TransferTo", fields: [toAccountId], references: [id], onDelete: Restrict)
+
+  @@index([date])
+  @@map("transfers")
+}
+
+/// Famille ou adhérent (plus utilisé dans l'interface : conservé pour l'historique).
 model Member {
   id         String    @id @default(cuid())
   name       String
@@ -78,6 +129,8 @@ model Category {
   type       FlowType
   /// Clé de couleur de la pastille (« bordeaux », « vert », « sable »…).
   color      String    @default("bordeaux")
+  /// Ligne du compte de résultat (plan comptable associatif) : « 6160 », « 7443 »…
+  accountLine String   @default("") @map("account_line")
   position   Int       @default(0)
   archivedAt DateTime? @map("archived_at") @db.Timestamptz(6)
   createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
@@ -97,6 +150,7 @@ model Transaction {
   date         DateTime          @db.Date
   type         FlowType
   categoryId   String            @map("category_id")
+  accountId    String            @map("account_id")
   memberId     String?           @map("member_id")
   label        String
   /// Payeur d'une entrée quand ce n'est pas un adhérent (donateur de passage, par exemple).
@@ -106,11 +160,15 @@ model Transaction {
   status       TransactionStatus @default(COMPLETED)
   chequeNumber String?           @map("cheque_number")
   bank         String?
+  /// Remise de chèques : nombre de chèques et n° du bordereau.
+  chequeCount  Int?              @map("cheque_count")
+  slipNumber   String?           @map("slip_number")
   notes        String?
   createdAt    DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt    DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   category    Category     @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  account     Account      @relation(fields: [accountId], references: [id], onDelete: Restrict)
   member      Member?      @relation(fields: [memberId], references: [id], onDelete: Restrict)
   installment Installment?
   receipt     Receipt?
@@ -118,6 +176,7 @@ model Transaction {
   @@index([date])
   @@index([categoryId])
   @@index([memberId])
+  @@index([accountId])
   @@map("transactions")
 }
 

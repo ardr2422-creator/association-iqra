@@ -52,7 +52,7 @@ reset_attempts() { psql "$DB" -q -c "delete from login_attempts" > /dev/null; }
 
 # Chaque suite part d'une base sans données métier (elle charge ce dont elle a besoin).
 wipe() {
-  psql "$DB" -q -v ON_ERROR_STOP=1 -c "delete from receipts; delete from installments; delete from payment_plans; delete from transactions; delete from members; delete from receipt_counters; delete from settings; delete from login_attempts;" > /dev/null
+  psql "$DB" -q -v ON_ERROR_STOP=1 -c "delete from receipts; delete from installments; delete from payment_plans; delete from transactions; delete from transfers; delete from members; delete from receipt_counters; delete from settings; delete from login_attempts; update accounts set opening_balance_cents = 0, archived_at = null;" > /dev/null
 }
 
 # Le socle d'abord, puis les autres suites par ordre alphabétique.

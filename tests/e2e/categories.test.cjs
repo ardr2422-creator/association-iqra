@@ -27,8 +27,8 @@ const check = (name, ok, extra = '') => { console.log(`${ok ? 'PASS' : 'FAIL'}  
   await page.waitForURL((url) => url.pathname === '/categories');
   const income = page.getByRole('region', { name: 'Entrées' }).or(page.locator('section').filter({ has: page.getByRole('heading', { name: 'Entrées' }) })).first();
   const expense = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Sorties', exact: true }) }).first();
-  await income.getByText('6 catégories').waitFor();
-  check('default categories are listed (6 entrées, 5 sorties)', await income.locator('li').count() === 6 && await expense.locator('li').count() === 5);
+  await income.getByText('8 catégories').waitFor();
+  check('default categories are listed (8 entrées, 11 sorties)', await income.locator('li').count() === 8 && await expense.locator('li').count() === 11);
 
   const openCreate = async (kind = "d'entrée") => { await page.getByRole('button', { name: new RegExp(`Ajouter une catégorie ${kind}`) }).click(); await page.getByRole('dialog').waitFor(); };
   const dialog = page.getByRole('dialog');
@@ -48,12 +48,13 @@ const check = (name, ok, extra = '') => { console.log(`${ok ? 'PASS' : 'FAIL'}  
   await openCreate();
   await dialog.getByLabel('Nom').fill("  Stages   d'été ");
   await dialog.getByText('Ambre', { exact: true }).click();
+  await dialog.getByLabel('Ligne du compte de résultat').selectOption('7500');
   const rowsBefore = await income.locator('li').count();
   await dialog.getByRole('button', { name: 'Créer la catégorie' }).click();
   const heights = [];
   for (let i = 0; i < 14; i++) { const h = await income.locator('li').filter({ hasText: "Stages d'été" }).evaluate((el) => Math.round(el.getBoundingClientRect().height)).catch(() => -1); heights.push(h); await page.waitForTimeout(35); }
-  await income.getByText('7 catégories').waitFor();
-  check('new category appears, name normalised, row grows in smoothly', await income.locator('li').count() === rowsBefore + 1 && heights.some((h) => h > 2 && h < 50) && sql("select name||'|'||color||'|'||type from categories where name ilike 'stages%'") === "Stages d'été|ambre|INCOME", 'heights=' + heights.filter((h) => h >= 0).join(','));
+  await income.getByText('9 catégories').waitFor();
+  check('new category appears, name normalised, row grows in smoothly', await income.locator('li').count() === rowsBefore + 1 && heights.some((h) => h > 2 && h < 50) && sql("select name||'|'||color||'|'||type||'|'||account_line from categories where name ilike 'stages%'") === "Stages d'été|ambre|INCOME|7500", 'heights=' + heights.filter((h) => h >= 0).join(','));
   check('dialog closed after saving', !(await dialog.isVisible()));
 
   // --- duplicate (case-insensitive) and empty
@@ -71,13 +72,13 @@ const check = (name, ok, extra = '') => { console.log(`${ok ? 'PASS' : 'FAIL'}  
   const sqli = "x'); DROP TABLE categories;--";
   await dialog.getByLabel('Nom').fill(sqli);
   await dialog.getByRole('button', { name: 'Créer la catégorie' }).click();
-  await income.getByText('8 catégories').waitFor();
-  check('SQL injection attempt is stored as plain text, table intact', sql("select count(*) from categories") === '13' && sql("select count(*) from categories where name like 'x'');%DROP TABLE categories;--'") === '1');
+  await income.getByText('10 catégories').waitFor();
+  check('SQL injection attempt is stored as plain text, table intact', sql("select count(*) from categories") === '21' && sql("select count(*) from categories where name like 'x'');%DROP TABLE categories;--'") === '1');
   await openCreate('de sortie');
   const xss = '<img src=x onerror="window.__xss=1">';
   await dialog.getByLabel('Nom').fill(xss);
   await dialog.getByRole('button', { name: 'Créer la catégorie' }).click();
-  await expense.getByText('6 catégories').waitFor();
+  await expense.getByText('12 catégories').waitFor();
   await page.waitForTimeout(300);
   check('HTML/script injection is displayed as text and never executed', await page.evaluate(() => window.__xss === undefined && document.querySelectorAll('main img').length === 0) && await expense.getByText(xss, { exact: true }).isVisible());
 
@@ -116,11 +117,11 @@ const check = (name, ok, extra = '') => { console.log(`${ok ? 'PASS' : 'FAIL'}  
   await dialog.getByRole('button', { name: 'Supprimer', exact: true }).click();
   const exit = [];
   for (let i = 0; i < 12; i++) { exit.push(await income.locator('li').filter({ hasText: 'Stages de vacances' }).evaluate((el) => Math.round(el.getBoundingClientRect().height)).catch(() => -1)); await page.waitForTimeout(35); }
-  await income.getByText('7 catégories').waitFor();
+  await income.getByText('9 catégories').waitFor();
   check('unused category is deleted, row collapses smoothly', sql("select count(*) from categories where name = 'Stages de vacances'") === '0' && exit.some((h) => h > 2 && h < 50), 'heights=' + exit.join(','));
 
   // --- in-use category is archived, then restored
-  sql("insert into transactions (id, date, type, category_id, label, amount_cents, method, updated_at) values ('e2e_tx_1', current_date, 'INCOME', 'cat_defaut_dons', 'e2e don', 5000, 'CASH', now())");
+  sql("insert into transactions (id, date, type, account_id, category_id, label, amount_cents, method, updated_at) values ('e2e_tx_1', current_date, 'INCOME', 'acc_banque_postale', 'cat_defaut_dons', 'e2e don', 5000, 'CASH', now())");
   await page.reload({ waitUntil: 'networkidle' });
   await income.getByText('1 mouvement').waitFor();
   await page.getByRole('button', { name: 'Supprimer « Dons »' }).click();

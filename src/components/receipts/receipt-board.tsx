@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, type CSSProperties } from "react";
-import Link from "next/link";
 import clsx from "clsx";
 import { ReceiptIcon } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
@@ -12,7 +11,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { SearchField } from "@/components/ui/search-field";
 import { yearOf } from "@/lib/days";
 import { formatDayWithYear, formatEuros, plural } from "@/lib/format";
-import { memberHref, newIncomeHref, receiptPdfHref } from "@/lib/routes";
+import { receiptPdfHref } from "@/lib/routes";
 import { matchesSearch } from "@/lib/search";
 import type { ReceiptListItem } from "@/lib/views";
 
@@ -35,8 +34,8 @@ export function ReceiptBoard({ receipts, today }: { receipts: ReceiptListItem[];
         <EmptyState
           icon={ReceiptIcon}
           title="Aucun reçu pour l'instant"
-          description="Les reçus sont créés automatiquement : chaque encaissement enregistré reçoit le sien, numéroté à la suite."
-          action={<ButtonLink href={newIncomeHref()}>+ Encaissement</ButtonLink>}
+          description="Pour faire un reçu (don, cotisation…), ouvrez la recette dans « Mouvements » puis « Faire un reçu ». Ils sont numérotés à la suite."
+          action={<ButtonLink href="/mouvements">Voir les mouvements</ButtonLink>}
         />
       </Card>
     );
@@ -117,13 +116,7 @@ export function ReceiptBoard({ receipts, today }: { receipts: ReceiptListItem[];
                     {formatDayWithYear(receipt.issuedDay)}
                   </p>
                   <p className="col-span-2 min-w-0 truncate font-medium @3xl:col-span-1">
-                    {receipt.memberId ? (
-                      <Link href={memberHref(receipt.memberId)} className="text-ink no-underline hover:text-accent">
-                        {receipt.payerName}
-                      </Link>
-                    ) : (
-                      receipt.payerName
-                    )}
+                    {receipt.payerName}
                   </p>
                   <p className="col-span-2 min-w-0 truncate text-[15px] text-muted @3xl:col-span-1">
                     {receipt.designation}

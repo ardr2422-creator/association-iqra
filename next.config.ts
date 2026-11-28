@@ -52,6 +52,10 @@ const nextConfig: NextConfig = {
         source: "/recus/:id/pdf",
         headers: [{ key: "Content-Security-Policy", value: "frame-ancestors 'none'" }],
       },
+      {
+        source: "/bilans/pdf",
+        headers: [{ key: "Content-Security-Policy", value: "frame-ancestors 'none'" }],
+      },
     ];
   },
   turbopack: {

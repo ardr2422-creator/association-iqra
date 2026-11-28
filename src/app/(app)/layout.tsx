@@ -25,7 +25,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       </Suspense>
       <main
         id="contenu"
-        className="w-full max-w-[1180px] px-5 py-7 desk:px-12 desk:py-10"
+        className="w-full max-w-[1180px] px-4 pb-32 pt-5 desk:px-12 desk:py-10"
       >
         <Suspense fallback={null}>
           <DemoBanner />
@@ -42,11 +42,11 @@ async function DemoBanner() {
   return (
     <p
       role="status"
-      className="mb-6 flex animate-fade flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-control bg-amber-soft px-4 py-3 text-sm text-amber-strong"
+      className="mb-5 flex animate-fade flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-control bg-amber-soft px-4 py-3 text-sm text-amber-strong"
     >
       <span>
-        <strong className="font-semibold">Mode démonstration.</strong> Les familles et les montants
-        affichés sont fictifs.
+        <strong className="font-semibold">Mode démonstration.</strong> Les montants affichés sont
+        fictifs.
       </span>
       <Link href={`${SETTINGS_HREF}#demonstration`} className="font-medium text-amber-strong underline underline-offset-2 hover:text-amber-strong">
         Terminer la démonstration

@@ -50,10 +50,10 @@ const cleanup = () => sql("delete from login_attempts; delete from transactions 
     await dialog.getByRole('button', { name: 'Créer la catégorie' }).click();
   };
   const closeDialog = async () => { await page.keyboard.press('Escape'); await page.waitForTimeout(350); };
-  await page.locator('section').filter({ has: page.getByRole('heading', { name: 'Entrées' }) }).getByText('6 catégories').waitFor();
+  await page.locator('section').filter({ has: page.getByRole('heading', { name: 'Entrées' }) }).getByText('8 catégories').waitFor();
 
   await create("d'entrée", 'D_ns');
-  await page.getByText('7 catégories').waitFor();
+  await page.getByText('9 catégories').waitFor();
   check('"_" is a plain character: "D_ns" is a new category, "Dons" is untouched', sql("select count(*) from categories where name in ('Dons','D_ns')") === '2');
 
   sql("insert into categories (id, name, type, color, archived_at, updated_at) values ('e2e_arch', 'Cantine 2025', 'EXPENSE', 'vert', now(), now())");
@@ -73,7 +73,7 @@ const cleanup = () => sql("delete from login_attempts; delete from transactions 
   await dialog.getByLabel('Nom').fill('%%%');
   await dialog.getByRole('button', { name: 'Créer la catégorie' }).click();
   await dialog.getByText('Le nom doit contenir au moins une lettre ou un chiffre.').waitFor();
-  check('invisible, direction-reversing and symbol-only names are refused', sql("select count(*) from categories where type = 'INCOME'") === '7');
+  check('invisible, direction-reversing and symbol-only names are refused', sql("select count(*) from categories where type = 'INCOME'") === '9');
   await closeDialog();
 
   // --- D. action serveur rejouée hors des pages protégées, sans session

@@ -20,8 +20,8 @@ const { check, finish } = reporter();
   const total = Number(sql('select count(*) from receipts'));
   const shown = Math.min(total, 50);
   check('list shows the receipts, newest first', (await list.locator('li').count()) === shown && (await list.locator('li').first().innerText()).includes(sql('select number from receipts order by year desc, sequence desc limit 1')));
-  await page.getByRole('searchbox', { name: 'Rechercher un reçu' }).fill('haddad');
-  const haddad = Number(sql("select count(*) from receipts where payer_name like '%Haddad%'"));
+  await page.getByRole('searchbox', { name: 'Rechercher un reçu' }).fill('roussel');
+  const haddad = Number(sql("select count(*) from receipts where payer_name like '%Roussel%'"));
   check('search filters by payer', (await list.locator('li').count()) === haddad && haddad > 0);
 
   const [id, number, payer, amount] = sql("select r.id, r.number, r.payer_name, t.amount_cents from receipts r join transactions t on t.id = r.transaction_id where t.status = 'COMPLETED' order by r.sequence desc limit 1").split('|');
@@ -38,7 +38,8 @@ const { check, finish } = reporter();
   const download = await page.request.get(`${BASE}/recus/${id}/pdf?telecharger=1`);
   check('download link: attachment with the receipt number', download.headers()['content-disposition'] === `attachment; filename="recu-${number}.pdf"`);
 
-  const cancelled = sql("select r.id from receipts r join transactions t on t.id = r.transaction_id where t.status = 'CANCELLED' limit 1");
+  sql(`update transactions set status = 'CANCELLED' where id = (select transaction_id from receipts where id = '${id}')`);
+  const cancelled = id;
   fs.writeFileSync(file, await (await page.request.get(`${BASE}/recus/${cancelled}/pdf`)).body());
   check('cancelled receipt says it was cancelled', execFileSync('pdftotext', [file, '-']).toString().includes('Ce reçu a été annulé'));
   check('unknown and malformed ids give 404', (await page.request.get(`${BASE}/recus/inconnu123/pdf`)).status() === 404 && (await page.request.get(`${BASE}/recus/${encodeURIComponent("x' or 1=1")}/pdf`)).status() === 404);

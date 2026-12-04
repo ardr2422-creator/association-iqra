@@ -24,15 +24,15 @@ const { check, finish } = reporter();
   await comptes.getByLabel('Solde de départ').nth(1).fill('-150,50');
   await comptes.getByLabel('Solde de départ').nth(2).fill('abc');
   await page.getByLabel("Email de l'association").fill('pas-un-email');
-  await page.getByRole('button', { name: 'Enregistrer' }).click();
+  check('no save button: changes are saved by themselves', (await page.getByRole('button', { name: 'Enregistrer' }).count()) === 0);
   await page.getByText("Cette adresse email n'est pas valide.").waitFor();
+  await page.getByText('Pas enregistré : voir le message en bas').waitFor();
   check('a bad email and a bad amount are refused next to their fields, nothing saved', sql('select count(*) from settings') === '0' && sql('select sum(opening_balance_cents) from accounts') === '0' && await comptes.getByText(/montant n'est pas valide/).isVisible());
 
   await page.getByLabel("Email de l'association").fill('tresorerie@exemple.fr');
   await comptes.getByLabel('Solde de départ').nth(2).fill('320');
   await comptes.getByLabel('Nom du compte').nth(2).fill('  Caisse   espèces ');
-  await page.getByRole('button', { name: 'Enregistrer' }).click();
-  await page.getByText('Paramètres enregistrés.').waitFor();
+  await page.getByText('Modifications enregistrées').waitFor();
   check('settings saved, normalised, negative opening balance accepted',
     sql("select association_name || '|' || city || '|' || rna || '|' || email from settings") === 'Association Iqra|Villeurbanne|W691234567|tresorerie@exemple.fr'
       && sql("select string_agg(name || '=' || opening_balance_cents, ',' order by position) from accounts") === 'Banque Postale=1850025,Crédit Mutuel=-15050,Caisse espèces=32000',
@@ -44,9 +44,18 @@ const { check, finish } = reporter();
   check('receipt header preview follows the form', await page.getByLabel("Aperçu de l'en-tête des reçus").getByText('69100 Villeurbanne').isVisible());
 
   await page.getByLabel("Nom de l'association").fill('   ');
-  await page.getByRole('button', { name: 'Enregistrer' }).click();
   await page.getByText("Indiquez le nom de l'association.").waitFor();
   check('a blank association name is refused', sql('select association_name from settings') === 'Association Iqra');
+  await page.getByLabel("Nom de l'association").fill('Association Iqra');
+  await page.getByText('Modifications enregistrées').waitFor();
+
+  // Le bug signalé : on tape un solde de départ puis on change tout de suite de rubrique.
+  await comptes.getByLabel('Solde de départ').nth(1).fill('4 200');
+  await page.getByRole('link', { name: 'Accueil' }).first().click();
+  await page.waitForURL(BASE + '/');
+  await page.waitForTimeout(1500);
+  check('an opening balance typed just before leaving the page is saved', sql("select opening_balance_cents from accounts where id = 'acc_credit_mutuel'") === '420000');
+  await page.goto(BASE + '/parametres', { waitUntil: 'networkidle' });
 
   check('no fiscal receipt option on the page, and the flag stays off in the database', (await page.getByText('Reçu fiscal pour les dons').count()) === 0 && sql('select fiscal_receipts_enabled from settings') === 'f');
   check('no more cheque reminder section', (await page.getByText('Rappels de chèques').count()) === 0);

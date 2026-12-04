@@ -46,15 +46,96 @@ function Choice({ selected, onClick, children, className }: { selected: boolean;
   );
 }
 
+/** Ce qui est en cours de saisie. Partagé entre les onglets : changer d'onglet ne perd rien. */
+type Draft = {
+  amount: string;
+  day: string;
+  label: string;
+  /** Une catégorie retenue par sens (dépense / recette). */
+  categoryIds: { INCOME: string | null; EXPENSE: string | null };
+  accountId: string | null;
+  toAccountId: string | null;
+  method: PaymentMethod | null;
+  chequeCount: string;
+  slipNumber: string;
+};
+
+const DRAFT_KEY = "iqra:brouillon-saisie";
+
+function emptyDraft(today: string, accountId: string | null): Draft {
+  return { amount: "", day: today, label: "", categoryIds: { INCOME: null, EXPENSE: null }, accountId, toAccountId: null, method: null, chequeCount: "", slipNumber: "" };
+}
+
+function isDirty(draft: Draft): boolean {
+  return Boolean(draft.amount.trim() || draft.label.trim() || draft.chequeCount || draft.slipNumber.trim() || draft.categoryIds.INCOME || draft.categoryIds.EXPENSE);
+}
+
+/** Relit le brouillon gardé dans l'onglet du navigateur (perdu à la fermeture de l'onglet). */
+function readDraft(today: string, categories: CategoryOption[], accounts: AccountOption[]): Draft | null {
+  try {
+    const raw = window.sessionStorage.getItem(DRAFT_KEY);
+    if (!raw) return null;
+    const data = JSON.parse(raw) as Partial<Draft> & { kind?: EntryKind };
+    const text = (value: unknown, max: number) => (typeof value === "string" ? value.slice(0, max) : "");
+    const account = (value: unknown) => (typeof value === "string" && accounts.some((item) => item.id === value) ? value : null);
+    const category = (value: unknown, type: "INCOME" | "EXPENSE") => (typeof value === "string" && categories.some((item) => item.id === value && item.type === type) ? value : null);
+    const day = text(data.day, 10);
+    return {
+      amount: text(data.amount, 20),
+      day: /^\d{4}-\d{2}-\d{2}$/.test(day) && day <= today ? day : today,
+      label: text(data.label, 80),
+      categoryIds: { INCOME: category(data.categoryIds?.INCOME, "INCOME"), EXPENSE: category(data.categoryIds?.EXPENSE, "EXPENSE") },
+      accountId: account(data.accountId),
+      toAccountId: account(data.toAccountId),
+      method: PAYMENT_METHODS.includes(data.method as PaymentMethod) ? (data.method as PaymentMethod) : null,
+      chequeCount: text(data.chequeCount, 3).replace(/\D/g, ""),
+      slipNumber: text(data.slipNumber, 30),
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeDraft(draft: Draft | null) {
+  try {
+    if (draft && isDirty(draft)) window.sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+    else window.sessionStorage.removeItem(DRAFT_KEY);
+  } catch {
+    // Stockage indisponible (navigation privée) : la saisie reste au moins en mémoire.
+  }
+}
+
 export function EntryForm({ initialKind, today, categories, accounts }: { initialKind: EntryKind; today: string; categories: CategoryOption[]; accounts: AccountOption[] }) {
+  const firstBank = accounts.find((account) => account.kind === "BANK") ?? accounts[0];
   const [kind, setKind] = useState<EntryKind>(initialKind);
   const [instance, setInstance] = useState(0);
   const [saved, setSaved] = useState<string | null>(null);
+  const [draft, setDraft] = useState<Draft>(() => emptyDraft(today, firstBank?.id ?? null));
+  const restored = useRef(false);
+
+  // Brouillon de l'onglet : relu une fois monté (le serveur ne le connaît pas), puis tenu à jour.
+  useEffect(() => {
+    if (!restored.current) {
+      restored.current = true;
+      const previous = readDraft(today, categories, accounts);
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- lecture unique du stockage du navigateur après le montage
+      if (previous && isDirty(previous)) setDraft({ ...previous, accountId: previous.accountId ?? firstBank?.id ?? null });
+      return;
+    }
+    writeDraft(draft);
+  }, [draft, today, categories, accounts, firstBank?.id]);
 
   const switchKind = (next: EntryKind) => {
     setKind(next);
     setSaved(null);
     window.history.replaceState(null, "", `/nouveau?type=${next}`);
+  };
+
+  const onSaved = (message: string) => {
+    setSaved(message);
+    const fresh = emptyDraft(today, draft.accountId);
+    setDraft(fresh);
+    writeDraft(null);
   };
 
   return (
@@ -94,29 +175,57 @@ export function EntryForm({ initialKind, today, categories, accounts }: { initia
         </Card>
       ) : (
         <Card className="animate-rise p-5! stagger-2 desk:p-7!">
-          <KindForm key={`${kind}-${instance}`} kind={kind} today={today} categories={categories} accounts={accounts} onSaved={setSaved} />
+          <KindForm key={`${kind}-${instance}`} kind={kind} today={today} categories={categories} accounts={accounts} draft={draft} setDraft={setDraft} onSaved={onSaved} />
         </Card>
       )}
     </div>
   );
 }
 
-function KindForm({ kind, today, categories, accounts, onSaved }: { kind: EntryKind; today: string; categories: CategoryOption[]; accounts: AccountOption[]; onSaved: (message: string) => void }) {
+function KindForm({
+  kind,
+  today,
+  categories,
+  accounts,
+  draft,
+  setDraft,
+  onSaved,
+}: {
+  kind: EntryKind;
+  today: string;
+  categories: CategoryOption[];
+  accounts: AccountOption[];
+  draft: Draft;
+  setDraft: React.Dispatch<React.SetStateAction<Draft>>;
+  onSaved: (message: string) => void;
+}) {
   const flow = kind === "depense" ? "EXPENSE" : "INCOME";
   const banks = accounts.filter((account) => account.kind === "BANK");
   const accountChoices = kind === "remise" ? banks : accounts;
   const firstBank = banks[0] ?? accounts[0];
+  const methods: readonly PaymentMethod[] = kind === "depense" ? EXPENSE_METHODS : INCOME_METHODS;
 
   const [pending, startTransition] = useTransition();
-  const [amount, setAmount] = useState("");
-  const [day, setDay] = useState(today);
-  const [label, setLabel] = useState("");
-  const [categoryId, setCategoryId] = useState<string | null>(null);
-  const [accountId, setAccountId] = useState<string | null>(firstBank?.id ?? null);
-  const [toAccountId, setToAccountId] = useState<string | null>(null);
-  const [method, setMethod] = useState<PaymentMethod>(kind === "depense" ? "CARD" : "TRANSFER");
-  const [chequeCount, setChequeCount] = useState("");
-  const [slipNumber, setSlipNumber] = useState("");
+  const update = (patch: Partial<Draft>) => setDraft((current) => ({ ...current, ...patch }));
+
+  // Valeurs vues par cet onglet : ce qui ne s'applique pas ici (carte pour une recette,
+  // caisse pour une remise de chèques) prend la valeur par défaut, sans effacer le brouillon.
+  const { amount, day, label, toAccountId, chequeCount, slipNumber } = draft;
+  const categoryId = draft.categoryIds[flow];
+  const accountId = draft.accountId && accountChoices.some((account) => account.id === draft.accountId) ? draft.accountId : (firstBank?.id ?? null);
+  const accountIsCash = accounts.find((account) => account.id === accountId)?.kind === "CASH";
+  const defaultMethod: PaymentMethod = accountIsCash ? "CASH" : kind === "depense" ? "CARD" : "TRANSFER";
+  const method: PaymentMethod = draft.method && methods.includes(draft.method) ? draft.method : defaultMethod;
+
+  const setAmount = (value: string) => update({ amount: value });
+  const setDay = (value: string) => update({ day: value });
+  const setLabel = (value: string) => update({ label: value });
+  const setCategoryId = (id: string) => setDraft((current) => ({ ...current, categoryIds: { ...current.categoryIds, [flow]: id } }));
+  const setAccountId = (id: string) => update({ accountId: id });
+  const setToAccountId = (id: string) => update({ toAccountId: id });
+  const setChequeCount = (value: string) => update({ chequeCount: value });
+  const setSlipNumber = (value: string) => update({ slipNumber: value });
+
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [message, setMessage] = useState<string | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
@@ -127,21 +236,19 @@ function KindForm({ kind, today, categories, accounts, onSaved }: { kind: EntryK
   }, [errors]);
 
   const cents = parseAmount(amount);
-  const methods = kind === "depense" ? EXPENSE_METHODS : INCOME_METHODS;
   const shownCategories = categories.filter((category) => category.type === flow);
 
   // La caisse, ce sont des espèces : on accorde le compte et le moyen de paiement.
   const pickAccount = (id: string) => {
-    setAccountId(id);
     const account = accounts.find((item) => item.id === id);
-    if (account?.kind === "CASH") setMethod("CASH");
-    else if (method === "CASH") setMethod(kind === "depense" ? "CARD" : "TRANSFER");
+    if (account?.kind === "CASH") update({ accountId: id, method: "CASH" });
+    else update({ accountId: id, method: method === "CASH" ? (kind === "depense" ? "CARD" : "TRANSFER") : method });
   };
   const pickMethod = (next: PaymentMethod) => {
-    setMethod(next);
     const cash = accounts.find((item) => item.kind === "CASH");
-    if (next === "CASH" && cash) setAccountId(cash.id);
-    else if (next !== "CASH" && accounts.find((item) => item.id === accountId)?.kind === "CASH" && firstBank) setAccountId(firstBank.id);
+    if (next === "CASH" && cash) update({ method: next, accountId: cash.id });
+    else if (next !== "CASH" && accountIsCash && firstBank) update({ method: next, accountId: firstBank.id });
+    else update({ method: next });
   };
 
   const submit = () => {

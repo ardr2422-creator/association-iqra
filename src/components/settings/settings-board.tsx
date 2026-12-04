@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { saveSettings } from "@/app/(app)/parametres/actions";
 import { DemoSection } from "@/components/settings/demo-section";
-import { Button } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
 import { FIELD_CLASSES } from "@/components/ui/field";
+import { CheckIcon } from "@/components/icons";
 import { Field, FormAlert, Spinner } from "@/components/ui/form";
 import { amountInputValue } from "@/lib/payments";
 import type { SettingsView } from "@/lib/views";
@@ -16,8 +16,12 @@ function balanceText(cents: number): string {
   return cents < 0 ? `-${amountInputValue(-cents)}` : amountInputValue(cents);
 }
 
+type Status = "idle" | "waiting" | "saving" | "saved" | "error";
+
+/** Délai après la dernière frappe avant l'enregistrement automatique. */
+const AUTOSAVE_DELAY = 700;
+
 export function SettingsBoard({ settings }: { settings: SettingsView }) {
-  const [pending, startTransition] = useTransition();
   const [values, setValues] = useState({
     associationName: settings.associationName,
     address: settings.address ?? "",
@@ -29,40 +33,82 @@ export function SettingsBoard({ settings }: { settings: SettingsView }) {
     treasurerName: settings.treasurerName ?? "",
   });
   const [accounts, setAccounts] = useState(settings.accounts.map((account) => ({ id: account.id, name: account.name, openingBalance: balanceText(account.openingBalanceCents) })));
-  const setAccount = (index: number, key: "name" | "openingBalance") => (event: { target: { value: string } }) => {
-    setAccounts((current) => current.map((account, i) => (i === index ? { ...account, [key]: event.target.value } : account)));
-    setSaved(false);
-  };
+  const [changes, setChanges] = useState(0);
+  const [status, setStatus] = useState<Status>("idle");
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const [saved, setSaved] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
+  /** Modifications pas encore envoyées au serveur. */
+  const pendingRef = useRef<Parameters<typeof saveSettings>[0] | null>(null);
+  const sequence = useRef(0);
 
   const set = (key: keyof typeof values) => (event: { target: { value: string } }) => {
     setValues((current) => ({ ...current, [key]: event.target.value }));
-    setSaved(false);
+    setChanges((count) => count + 1);
+    setStatus("waiting");
+  };
+  const setAccount = (index: number, key: "name" | "openingBalance") => (event: { target: { value: string } }) => {
+    setAccounts((current) => current.map((account, i) => (i === index ? { ...account, [key]: event.target.value } : account)));
+    setChanges((count) => count + 1);
+    setStatus("waiting");
   };
 
-  // Après un refus, le premier champ à corriger reçoit le focus.
+  const save = useCallback((payload: Parameters<typeof saveSettings>[0]) => {
+    const id = ++sequence.current;
+    setStatus("saving");
+    saveSettings(payload).then(
+      (result) => {
+        if (id !== sequence.current) return; // une saisie plus récente est déjà partie
+        if (result.ok) {
+          setStatus("saved");
+          setError(null);
+          setFieldErrors({});
+        } else {
+          setStatus("error");
+          setError(result.message);
+          setFieldErrors(result.fieldErrors ?? {});
+        }
+      },
+      () => {
+        if (id !== sequence.current) return;
+        setStatus("error");
+        setError("Enregistrement impossible : vérifiez la connexion, puis modifiez un champ pour réessayer.");
+      },
+    );
+  }, []);
+
+  // Enregistrement automatique : peu après la dernière frappe, sans bouton à chercher.
+  useEffect(() => {
+    if (changes === 0) return;
+    pendingRef.current = { ...values, accounts: accounts.map((account) => ({ ...account, openingBalance: account.openingBalance.trim() || "0" })) };
+    const timer = window.setTimeout(() => {
+      const payload = pendingRef.current;
+      pendingRef.current = null;
+      if (payload) save(payload);
+    }, AUTOSAVE_DELAY);
+    return () => window.clearTimeout(timer);
+  }, [changes, values, accounts, save]);
+
+  // On change de page (ou l'onglet se ferme) avant la fin du délai : on enregistre tout de suite.
+  useEffect(() => {
+    const flush = () => {
+      const payload = pendingRef.current;
+      pendingRef.current = null;
+      if (payload) void saveSettings(payload);
+    };
+    window.addEventListener("pagehide", flush);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      flush();
+    };
+  }, []);
+
+  // Un champ refusé reçoit le focus, une fois par refus.
   useEffect(() => {
     if (Object.keys(fieldErrors).length === 0) return;
-    formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+    const field = formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+    if (field && document.activeElement !== field && !formRef.current?.contains(document.activeElement)) field.focus();
   }, [fieldErrors]);
-
-  const submit = () => {
-    if (pending) return;
-    setError(null);
-    setFieldErrors({});
-    setSaved(false);
-    startTransition(async () => {
-      const result = await saveSettings({ ...values, accounts: accounts.map((account) => ({ ...account, openingBalance: account.openingBalance.trim() || "0" })) });
-      if (result.ok) setSaved(true);
-      else if (result.fieldErrors) {
-        setFieldErrors(result.fieldErrors);
-        setError(result.message);
-      } else setError(result.message);
-    });
-  };
 
   const cityLine = [values.postalCode.trim(), values.city.trim()].filter(Boolean).join(" ");
   const contactLine = [values.email.trim(), values.phone.trim()].filter(Boolean).join(" · ");
@@ -73,12 +119,10 @@ export function SettingsBoard({ settings }: { settings: SettingsView }) {
       <form
         ref={formRef}
         noValidate
-        onSubmit={(event) => {
-          event.preventDefault();
-          submit();
-        }}
+        onSubmit={(event) => event.preventDefault()}
         className="flex flex-col gap-5"
       >
+        <SaveStatus status={status} />
         <Card as="section" className="animate-rise stagger-1" aria-labelledby="titre-association">
           <CardTitle id="titre-association">L&apos;association</CardTitle>
           <p className="mt-1 text-[15px] text-muted">
@@ -153,7 +197,8 @@ export function SettingsBoard({ settings }: { settings: SettingsView }) {
           <CardTitle id="titre-comptes">Les comptes</CardTitle>
           <p className="mt-1 text-[15px] text-muted">
             Le solde de chaque compte au moment où vous commencez à utiliser l’application (par exemple au 1er janvier).
-            Les mouvements saisis s’ajoutent ensuite pour donner le solde actuel.
+            Les mouvements saisis s’ajoutent ensuite pour donner le solde actuel. Tout est enregistré
+            automatiquement.
           </p>
           <div className="mt-5 flex flex-col gap-4">
             {accounts.map((account, index) => (
@@ -169,21 +214,31 @@ export function SettingsBoard({ settings }: { settings: SettingsView }) {
           </div>
         </Card>
 
-        <div className="flex flex-col gap-3">
-          <FormAlert message={error} />
-          <div className="flex flex-wrap items-center gap-4">
-            <Button type="submit" aria-disabled={pending}>
-              {pending ? <Spinner /> : null}
-              Enregistrer
-            </Button>
-            <p role="status" className="text-[15px] text-income-strong">
-              {saved ? <span className="animate-fade">Paramètres enregistrés.</span> : null}
-            </p>
-          </div>
-        </div>
+        <FormAlert message={error} />
       </form>
 
       <DemoSection demoMode={settings.demoMode} empty={settings.empty} />
     </div>
+  );
+}
+
+/** Toujours visible en haut de l'écran : on sait si ce qu'on vient de taper est enregistré. */
+function SaveStatus({ status }: { status: Status }) {
+  const text =
+    status === "waiting" || status === "saving"
+      ? "Enregistrement…"
+      : status === "saved"
+        ? "Modifications enregistrées"
+        : status === "error"
+          ? "Pas enregistré : voir le message en bas"
+          : "Les modifications sont enregistrées automatiquement";
+  return (
+    <p
+      role="status"
+      className="sticky top-[68px] z-10 desk:top-4 flex min-h-10 items-center gap-2 self-start rounded-full border border-line bg-surface px-4 py-2 text-[14px] text-muted shadow-[0_1px_3px_rgb(42_26_30/0.10)]"
+    >
+      {status === "waiting" || status === "saving" ? <Spinner /> : status === "saved" ? <CheckIcon size={16} strokeWidth={2.4} className="text-income-strong" /> : null}
+      <span className={status === "saved" ? "text-income-strong" : status === "error" ? "text-accent" : undefined}>{text}</span>
+    </p>
   );
 }

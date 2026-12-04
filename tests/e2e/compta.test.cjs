@@ -33,6 +33,25 @@ const balance = (id) => Number(sql(`select a.opening_balance_cents
     await page.getByText('Enregistré', { exact: true }).waitFor({ timeout: 10000 });
   };
 
+  // 0. Le bug signalé : changer d'onglet ou de page ne perd pas la saisie en cours.
+  await saisir('depense');
+  await page.getByLabel('Montant').fill('62');
+  await page.getByRole('button', { name: 'Assurance' }).click();
+  await page.getByLabel('Libellé').fill('Assurance locaux');
+  await page.getByRole('tab', { name: 'Recette' }).click();
+  check('switching tab keeps the amount and the label', (await page.getByLabel('Montant').inputValue()) === '62' && (await page.getByLabel('Libellé').inputValue()) === 'Assurance locaux');
+  await page.getByRole('tab', { name: 'Dépense' }).click();
+  check('back on Dépense, the category is still chosen', (await page.getByRole('button', { name: 'Assurance' }).getAttribute('aria-pressed')) === 'true');
+  await page.getByRole('link', { name: 'Mouvements' }).first().click();
+  await page.waitForURL(`${BASE}/mouvements`);
+  await saisir('depense');
+  check('leaving the page and coming back keeps the draft', (await page.getByLabel('Montant').inputValue()) === '62' && (await page.getByRole('button', { name: 'Assurance' }).getAttribute('aria-pressed')) === 'true');
+  await enregistrer();
+  check('the draft is saved as one expense', sql("select amount_cents || '|' || category_id || '|' || label from transactions") === '6200|cat_defaut_assurance|Assurance locaux');
+  sql('delete from transactions');
+  await page.getByRole('button', { name: 'Nouvelle saisie' }).click();
+  check('after saving, the form is empty again', (await page.getByLabel('Montant').inputValue()) === '');
+
   // 1. Dépense par prélèvement
   await saisir('depense');
   await page.getByLabel('Montant').fill('57,67');
@@ -84,6 +103,8 @@ const balance = (id) => Number(sql(`select a.opening_balance_cents
   await page.getByRole('button', { name: /^Enregistrer/ }).click();
   check('same account on both sides is refused', await page.getByText('Choisissez deux comptes différents.').isVisible());
   await saisir('depense');
+  check('the refused transfer amount is still in the draft', (await page.getByLabel('Montant').inputValue()) === '10');
+  await page.getByLabel('Montant').fill('');
   await page.getByRole('button', { name: /^Enregistrer/ }).click();
   check('empty expense: amount, category and label are asked for', await page.getByText('Indiquez un montant').isVisible() && await page.getByText('Choisissez une catégorie.').isVisible() && await page.getByText('Indiquez un libellé.').isVisible());
   await page.getByLabel('Montant').fill('12');

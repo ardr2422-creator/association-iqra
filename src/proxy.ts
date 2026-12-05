@@ -31,7 +31,7 @@ export async function proxy(request: NextRequest) {
   const mode = getAuthMode();
   if (mode === "misconfigured") {
     return new NextResponse(
-      "Iqra Compta : l'authentification n'est pas configurée. Vérifiez les variables NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY et AUTH_ALLOWED_USER_ID.",
+      "Ikra Compta : l'authentification n'est pas configurée. Vérifiez les variables NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY et AUTH_ALLOWED_USER_ID.",
       { status: 503, headers: { "cache-control": "no-store", "content-type": "text/plain; charset=utf-8" } },
     );
   }

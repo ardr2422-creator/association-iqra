@@ -38,7 +38,7 @@ export function InternalReportPdf({ report, associationName }: { report: AnnualR
   const cell = (n: number) => ({ width: `${100 / n}%` });
   const valueCols = accounts.length * 2 + 3;
   return (
-    <Document title={`Bilan ${report.year}`} author={associationName} creator="Iqra Compta" producer="Iqra Compta" language="fr-FR">
+    <Document title={`Bilan ${report.year}`} author={associationName} creator="Ikra Compta" producer="Ikra Compta" language="fr-FR">
       <Page size="A4" orientation="landscape" style={s.page}>
         <View style={s.head}>
           <View>
@@ -162,7 +162,7 @@ export function ResultStatementPdf({ statement }: { statement: ResultStatement }
   );
 
   return (
-    <Document title={`Compte de résultat ${statement.year}`} author={statement.associationName} creator="Iqra Compta" producer="Iqra Compta" language="fr-FR">
+    <Document title={`Compte de résultat ${statement.year}`} author={statement.associationName} creator="Ikra Compta" producer="Ikra Compta" language="fr-FR">
       <Page size="A4" style={[s.page, { fontSize: 8 }]}>
         <View style={{ alignItems: "center", marginBottom: 12 }}>
           <Text style={[s.title, { fontSize: 14 }]}>COMPTE DE RÉSULTAT DE L’ASSOCIATION</Text>
@@ -198,7 +198,7 @@ export function ResultStatementPdf({ statement }: { statement: ResultStatement }
             ))}
           </View>
         </View>
-        <Text style={s.foot} fixed>Établi avec Iqra Compta à partir des recettes et dépenses enregistrées (virements entre comptes exclus).</Text>
+        <Text style={s.foot} fixed>Établi avec Ikra Compta à partir des recettes et dépenses enregistrées (virements entre comptes exclus).</Text>
       </Page>
     </Document>
   );

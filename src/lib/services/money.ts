@@ -162,7 +162,7 @@ export function buildReceiptSnapshot(input: {
   return {
     version: 1,
     association: {
-      name: settings?.associationName || "Association Iqra",
+      name: settings?.associationName || "Association Ikra",
       addressLines: [...(settings?.address?.split("\n") ?? []), cityLine].filter(Boolean),
       email: settings?.email ?? null,
       phone: settings?.phone ?? null,

@@ -11,8 +11,8 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: { default: "Iqra Compta", template: "%s · Iqra Compta" },
-  description: "La comptabilité de l'association Iqra.",
+  title: { default: "Ikra Compta", template: "%s · Ikra Compta" },
+  description: "La comptabilité de l'association Ikra.",
   robots: { index: false, follow: false },
 };
 

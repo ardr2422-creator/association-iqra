@@ -15,7 +15,7 @@ export async function getSettings(): Promise<SettingsView> {
   ]);
 
   return {
-    associationName: row?.associationName ?? "Association Iqra",
+    associationName: row?.associationName ?? "Association Ikra",
     address: row?.address ?? null,
     postalCode: row?.postalCode ?? null,
     city: row?.city ?? null,

@@ -1,4 +1,4 @@
-// Modèle de données d'Iqra Compta.
+// Modèle de données d'Ikra Compta.
 //
 // Conventions :
 // - les montants sont stockés en centimes (entiers), toujours positifs ;
@@ -264,7 +264,7 @@ model ReceiptCounter {
 /// Informations de l'association (une seule ligne, id = 1), reprises sur les reçus.
 model Settings {
   id                    Int      @id @default(1)
-  associationName       String   @default("Association Iqra") @map("association_name")
+  associationName       String   @default("Association Ikra") @map("association_name")
   address               String?
   postalCode            String?  @map("postal_code")
   city                  String?

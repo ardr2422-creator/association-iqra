@@ -1,6 +1,6 @@
-# Iqra Compta — brief pour Claude Code
+# Ikra Compta — brief pour Claude Code
 
-Tu vas coder une application web de comptabilité pour l'association Iqra (cours d'anglais, d'arabe, soutien scolaire, sorties et événements). Les maquettes validées sont dans `maquettes/` : ouvre-les dans un navigateur et reproduis-les fidèlement (couleurs, espacements, typographie, composants).
+Tu vas coder une application web de comptabilité pour l'association Ikra (cours d'anglais, d'arabe, soutien scolaire, sorties et événements). Les maquettes validées sont dans `maquettes/` : ouvre-les dans un navigateur et reproduis-les fidèlement (couleurs, espacements, typographie, composants).
 
 ## Stack
 - Next.js (App Router) + TypeScript + Tailwind CSS
@@ -21,7 +21,7 @@ Tu vas coder une application web de comptabilité pour l'association Iqra (cours
 - Entrées en vert `#2F6B4F`, sorties en bordeaux, chèques à venir en ambre (`#FBEFD9` / `#6B4600`)
 - Interface en français uniquement, vouvoiement
 - Utilisé sur ordinateur, mais doit rester correct sur téléphone (la sidebar passe en haut)
-- Pas de motifs ni de logo : le nom "Iqra" en texte bordeaux
+- Pas de motifs ni de logo : le nom "Ikra" en texte bordeaux
 - Prévois une palette sombre cohérente (bordeaux plus clair sur fond sombre chaud)
 
 ## Pages

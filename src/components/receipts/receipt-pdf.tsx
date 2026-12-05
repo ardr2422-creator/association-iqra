@@ -75,8 +75,8 @@ export function ReceiptPdf({ document }: { document: ReceiptDocument }) {
       title={`Reçu n° ${document.number}`}
       author={association.name}
       subject={snapshot.designation}
-      creator="Iqra Compta"
-      producer="Iqra Compta"
+      creator="Ikra Compta"
+      producer="Ikra Compta"
       language="fr-FR"
     >
       <Page size="A4" style={styles.page}>

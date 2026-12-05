@@ -1,8 +1,8 @@
-# Charte de marque Iqra compta
+# Charte de marque Ikra compta
 
 - `charte.html` / `charte-iqra.pdf` : la charte complète en 8 planches (nom,
   couleurs claires et sombres, typographie, composants, écrans, mouvement et ton).
-- `nom-iqra-clair.svg`, `nom-iqra-sombre.svg` : le nom « Iqra compta », à utiliser
+- `nom-iqra-clair.svg`, `nom-iqra-sombre.svg` : le nom « Ikra compta », à utiliser
   à la place d'un logo.
 - `palette.svg` : toutes les couleurs, en clair et en sombre.
 

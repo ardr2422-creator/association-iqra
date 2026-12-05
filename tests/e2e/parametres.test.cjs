@@ -13,7 +13,7 @@ const { check, finish } = reporter();
   await login(page, BASE, '/parametres');
   await page.getByLabel("Nom de l'association").waitFor();
 
-  await page.getByLabel("Nom de l'association").fill('  Association   Iqra  ');
+  await page.getByLabel("Nom de l'association").fill('  Association   Ikra  ');
   await page.getByLabel('Adresse', { exact: true }).fill('14 rue des Écoles');
   await page.getByLabel('Code postal').fill('69100');
   await page.getByLabel('Ville').fill('Villeurbanne');
@@ -34,7 +34,7 @@ const { check, finish } = reporter();
   await comptes.getByLabel('Nom du compte').nth(2).fill('  Caisse   espèces ');
   await page.getByText('Modifications enregistrées').waitFor();
   check('settings saved, normalised, negative opening balance accepted',
-    sql("select association_name || '|' || city || '|' || rna || '|' || email from settings") === 'Association Iqra|Villeurbanne|W691234567|tresorerie@exemple.fr'
+    sql("select association_name || '|' || city || '|' || rna || '|' || email from settings") === 'Association Ikra|Villeurbanne|W691234567|tresorerie@exemple.fr'
       && sql("select string_agg(name || '=' || opening_balance_cents, ',' order by position) from accounts") === 'Banque Postale=1850025,Crédit Mutuel=-15050,Caisse espèces=32000',
     sql("select string_agg(name || '=' || opening_balance_cents, ',' order by position) from accounts"));
   await page.goto(BASE + '/', { waitUntil: 'networkidle' });
@@ -45,8 +45,8 @@ const { check, finish } = reporter();
 
   await page.getByLabel("Nom de l'association").fill('   ');
   await page.getByText("Indiquez le nom de l'association.").waitFor();
-  check('a blank association name is refused', sql('select association_name from settings') === 'Association Iqra');
-  await page.getByLabel("Nom de l'association").fill('Association Iqra');
+  check('a blank association name is refused', sql('select association_name from settings') === 'Association Ikra');
+  await page.getByLabel("Nom de l'association").fill('Association Ikra');
   await page.getByText('Modifications enregistrées').waitFor();
 
   // Le bug signalé : on tape un solde de départ puis on change tout de suite de rubrique.

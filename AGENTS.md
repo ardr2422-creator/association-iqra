@@ -8,7 +8,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 <!-- END:nextjs-agent-rules -->
 
-## Projet Iqra Compta — repères pour les prochaines sessions
+## Projet Ikra Compta — repères pour les prochaines sessions
 
 Brief et maquettes : `docs/design/` (à relire avant chaque étape ; reproduire les
 maquettes fidèlement). Avancement : tableau en tête du `README.md`. Méthode demandée

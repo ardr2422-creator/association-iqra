@@ -266,7 +266,7 @@ export async function getResultStatement(year: number): Promise<ResultStatement>
   const sumType = (type: "INCOME" | "EXPENSE") => groups.filter((group) => group.type === type).reduce((sum, group) => sum + group.totalCents, 0);
   return {
     year,
-    associationName: settings?.associationName ?? "Association Iqra",
+    associationName: settings?.associationName ?? "Association Ikra",
     groups,
     chargesCents: sumType("EXPENSE"),
     produitsCents: sumType("INCOME"),

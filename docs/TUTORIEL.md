@@ -1,4 +1,4 @@
-# Iqra Compta — prise en main
+# Ikra Compta — prise en main
 
 L'appli se tient **sur le téléphone**. En bas de l'écran : Accueil, Mouvements,
 le gros bouton **+**, Bilans, Plus.

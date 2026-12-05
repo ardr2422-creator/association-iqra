@@ -1,6 +1,6 @@
-# Iqra Compta
+# Ikra Compta
 
-Application web de comptabilité pour l'association Iqra (cours d'anglais, d'arabe,
+Application web de comptabilité pour l'association Ikra (cours d'anglais, d'arabe,
 soutien scolaire, sorties et événements). Un seul compte : la trésorière.
 
 Le brief d'origine et les maquettes validées sont dans [`docs/design/`](docs/design/).

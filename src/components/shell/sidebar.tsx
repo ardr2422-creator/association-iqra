@@ -42,7 +42,7 @@ export function Sidebar() {
 function Wordmark() {
   return (
     <Link href="/" className="-my-2 rounded-md py-2 text-[26px] font-semibold leading-none tracking-[-0.5px] text-accent no-underline">
-      Iqra
+      Ikra
       <span className="ml-2 text-[15px] font-normal tracking-normal text-faint">compta</span>
     </Link>
   );

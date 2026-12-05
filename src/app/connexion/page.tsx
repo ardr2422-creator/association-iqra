@@ -9,7 +9,7 @@ export default function LoginPage() {
     <div className="flex min-h-dvh flex-col items-center justify-center gap-6 px-5 py-10">
       <main className="w-full max-w-[420px] animate-rise rounded-card border border-line bg-surface p-7 desk:p-9">
         <p className="text-[30px] font-semibold leading-none tracking-[-0.5px] text-accent">
-          Iqra
+          Ikra
           <span className="ml-2 text-base font-normal tracking-normal text-faint">compta</span>
         </p>
         <h1 className="mt-7 text-[22px] font-semibold leading-tight tracking-[-0.3px]">

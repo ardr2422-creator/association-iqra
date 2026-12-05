@@ -23,11 +23,13 @@ export default function PhonePreviewPage() {
         </Link>
         <ThemeToggle compact />
       </div>
-      <div className="animate-rise rounded-[54px] border-[12px] border-ink bg-ink shadow-[0_30px_80px_rgb(42_26_30/0.25)] stagger-1">
+      {/* Contour fin façon téléphone, avec l'encoche en pastille en haut. */}
+      <div className="relative animate-rise overflow-hidden rounded-[56px] border-[3px] border-ink bg-surface pb-4 pt-11 stagger-1">
+        <span aria-hidden="true" className="absolute left-1/2 top-3 h-[26px] w-[96px] -translate-x-1/2 rounded-full bg-ink" />
         <iframe
           src="/"
           title="Ikra compta sur téléphone"
-          className="block h-[min(844px,calc(100dvh-140px))] w-[390px] rounded-[42px] bg-page"
+          className="block h-[min(800px,calc(100dvh-180px))] w-[390px] bg-page"
         />
       </div>
     </div>

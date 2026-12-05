@@ -5,7 +5,7 @@ const isDev = process.env.NODE_ENV === "development";
 /**
  * Politique de sécurité du contenu : le navigateur n'exécute et ne charge que
  * ce qui vient de l'application elle-même, n'envoie de formulaire nulle part
- * ailleurs et refuse d'afficher l'application dans une autre page (cadre).
+ * ailleurs et refuse d'afficher l'application dans la page d'un autre site (cadre).
  * `'unsafe-inline'` est nécessaire aux scripts de démarrage de Next.js tant que
  * les pages sont pré-rendues (voir la doc Next « CSP without nonces »).
  */
@@ -19,12 +19,13 @@ const contentSecurityPolicy = [
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
-  "frame-ancestors 'none'",
+  // Seule l'application peut s'afficher dans un cadre (page « Aperçu téléphone »).
+  "frame-ancestors 'self'",
 ].join("; ");
 
 const securityHeaders = [
   { key: "Content-Security-Policy", value: contentSecurityPolicy },
-  { key: "X-Frame-Options", value: "DENY" },
+  { key: "X-Frame-Options", value: "SAMEORIGIN" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   {

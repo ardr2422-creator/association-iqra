@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import { PhoneIcon } from "@/components/icons";
 import { LogoutButton } from "./logout-button";
 import { SideNav, TabBar } from "./nav-links";
 import { ThemeToggle } from "./theme-toggle";
@@ -27,6 +28,13 @@ export function Sidebar() {
           </Suspense>
         </nav>
         <div className="flex flex-col gap-1.5 pt-1.5">
+          <Link
+            href="/apercu"
+            className="flex items-center gap-3 rounded-field border border-line bg-page px-4 py-3 text-sm leading-tight text-nav no-underline transition-[background-color,border-color,color,scale] duration-fast ease-soft hover:border-line-strong hover:text-ink active:scale-[0.97]"
+          >
+            <PhoneIcon size={18} className="shrink-0" />
+            Aperçu téléphone
+          </Link>
           <ThemeToggle />
           <LogoutButton />
         </div>
